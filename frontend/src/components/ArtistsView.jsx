@@ -26,6 +26,9 @@ export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist
 
   const [artistTracks, setArtistTracks] = useState([]);
   const [loadingTracks, setLoadingTracks] = useState(false);
+  const [tracksPage, setTracksPage] = useState(1);
+  const [loadingMoreTracks, setLoadingMoreTracks] = useState(false);
+  const [hasMoreTracks, setHasMoreTracks] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isFollowing, setIsFollowing] = useState(false);
 
@@ -127,17 +130,21 @@ export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist
     }
   };
 
-  // 4. Fetch selected artist's complete songs
+  // 4. Fetch selected artist's complete songs (Page 1, deduplicated)
   useEffect(() => {
     if (!selectedArtist) return;
 
     async function fetchArtistTracks() {
       setLoadingTracks(true);
+      setTracksPage(1);
       try {
         const queryName = selectedArtist.name;
-        const res = await api.get(`/music/search?q=${encodeURIComponent(queryName)}`);
+        const res = await api.get(
+          `/music/search?q=${encodeURIComponent(queryName)}&page=1&limit=30`
+        );
         const results = res.data?.musics || [];
         setArtistTracks(results);
+        setHasMoreTracks(res.data?.hasMore ?? results.length >= 20);
       } catch (err) {
         console.error("Failed to load artist tracks:", err);
       } finally {
@@ -147,6 +154,49 @@ export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist
 
     fetchArtistTracks();
   }, [selectedArtist]);
+
+  const handleLoadMoreTracks = async () => {
+    if (!selectedArtist || loadingMoreTracks || !hasMoreTracks) return;
+    setLoadingMoreTracks(true);
+    const nextPage = tracksPage + 1;
+
+    try {
+      const res = await api.get(
+        `/music/search?q=${encodeURIComponent(selectedArtist.name)}&page=${nextPage}&limit=30`
+      );
+      const newTracks = res.data?.musics || [];
+
+      if (newTracks.length > 0) {
+        setArtistTracks((prev) => {
+          const existingIds = new Set(prev.map((t) => t._id));
+          const existingTitles = new Set(
+            prev.map((t) =>
+              String(t.title || "")
+                .toLowerCase()
+                .replace(/\s*[\(\[].*?[\)\]]\s*/g, "")
+                .trim()
+            )
+          );
+          const uniqueNew = newTracks.filter((t) => {
+            const normTitle = String(t.title || "")
+              .toLowerCase()
+              .replace(/\s*[\(\[].*?[\)\]]\s*/g, "")
+              .trim();
+            return !existingIds.has(t._id) && !existingTitles.has(normTitle);
+          });
+          return [...prev, ...uniqueNew];
+        });
+        setTracksPage(nextPage);
+        setHasMoreTracks(res.data?.hasMore ?? newTracks.length >= 20);
+      } else {
+        setHasMoreTracks(false);
+      }
+    } catch (err) {
+      console.error("Error loading more artist tracks:", err);
+    } finally {
+      setLoadingMoreTracks(false);
+    }
+  };
 
   const handlePlayAll = () => {
     if (artistTracks.length > 0) {
@@ -355,6 +405,28 @@ export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist
                   </div>
                 );
               })}
+
+              {hasMoreTracks && (
+                <div className="pt-4 flex justify-center">
+                  <button
+                    onClick={handleLoadMoreTracks}
+                    disabled={loadingMoreTracks}
+                    className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-gray-200 transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    {loadingMoreTracks ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin text-blue-400" />
+                        <span>Loading more songs...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus size={14} className="text-blue-400" />
+                        <span>Load More Songs</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

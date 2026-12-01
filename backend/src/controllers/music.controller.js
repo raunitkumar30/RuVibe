@@ -263,6 +263,39 @@ function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function normalizeTrackKey(track) {
+  const rawTitle = String(track?.title || "")
+    .toLowerCase()
+    .replace(/\s*[\(\[]\s*(?:from|feat\.?|ft\.?|ost|motion picture)[^\)\]]*[\)\]]/gi, "")
+    .replace(/\s*-\s*single$/i, "")
+    .replace(/[^a-z0-9\u0900-\u097f]+/gi, " ")
+    .trim();
+
+  // Group same song across different albums/compilations even if artist order swaps
+  const durBucket = track?.duration ? Math.round(Number(track.duration) / 3) : 0;
+  return `${rawTitle}::${durBucket}`;
+}
+
+function dedupeTracks(tracks) {
+  const seenIds = new Set();
+  const seenKeys = new Set();
+  const unique = [];
+
+  for (const track of tracks) {
+    const id = track?._id ? String(track._id) : null;
+    if (id && seenIds.has(id)) continue;
+
+    const key = normalizeTrackKey(track);
+    if (key !== "::" && seenKeys.has(key)) continue;
+
+    if (id) seenIds.add(id);
+    if (key !== "::") seenKeys.add(key);
+    unique.push(track);
+  }
+
+  return unique;
+}
+
 // 7. Search Music
 async function searchMusic(req, res) {
   const { q } = req.query;
@@ -272,26 +305,35 @@ async function searchMusic(req, res) {
   }
 
   const cleanQuery = String(q).trim().slice(0, 100);
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 30));
   const safeRegex = new RegExp(escapeRegex(cleanQuery), "i");
 
   try {
-    const localMusics = await musicModel
-      .find({
-        $or: [
-          { title: { $regex: safeRegex } },
-          { genre: { $regex: safeRegex } },
-        ],
-      })
-      .populate("artist", "username email role")
-      .limit(10);
+    const [localMusics, globalMusics] = await Promise.all([
+      page === 1
+        ? musicModel
+            .find({
+              $or: [
+                { title: { $regex: safeRegex } },
+                { genre: { $regex: safeRegex } },
+              ],
+            })
+            .populate("artist", "username email role")
+            .limit(10)
+        : Promise.resolve([]),
+      searchGlobalTracks(cleanQuery, limit, page),
+    ]);
 
-    const globalMusics = await searchGlobalTracks(cleanQuery, 20);
-    const allMusics = [...localMusics, ...globalMusics];
+    const deduped = dedupeTracks([...localMusics, ...globalMusics]);
 
     return res.status(200).json({
       message: "Search completed successfully",
-      totalResults: allMusics.length,
-      musics: allMusics,
+      page,
+      limit,
+      hasMore: globalMusics.length >= limit,
+      totalResults: deduped.length,
+      musics: deduped,
     });
   } catch (error) {
     console.error("Search error:", error);
