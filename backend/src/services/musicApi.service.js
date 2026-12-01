@@ -1,5 +1,6 @@
 const axios = require("axios");
 const CryptoJS = require("crypto-js");
+const { NON_MUSIC_CELEB_NAMES } = require("../constants/nonMusicCelebs");
 
 // Environment API variables strictly sourced from .env (Zero hardcoded URLs or keys in source)
 const JIOSAAVN_API_URL = process.env.JIOSAAVN_API_URL;
@@ -225,6 +226,39 @@ async function fetchLiveTopCharts(limit = 15, page = 1) {
   return await searchGlobalTracks("Top Hits", limit, page);
 }
 
+function isMusicArtistRole(role, name = "", requireExplicitMusicRole = false) {
+  const cleanName = cleanHtml(name || "").toLowerCase().trim();
+  if (cleanName && NON_MUSIC_CELEB_NAMES.has(cleanName)) {
+    return false;
+  }
+
+  const normalized = cleanHtml(role || "").toLowerCase().trim();
+  if (!normalized) return !requireExplicitMusicRole;
+
+  const hasMusicRole = /(singer|music|composer|artist|rapper|dj|band|performer|musician)/.test(
+    normalized
+  );
+  if (hasMusicRole) return true;
+
+  const isNonMusicRole = /(actor|actress|starring|director|producer|cast|writer|choreographer)/.test(
+    normalized
+  );
+  return !isNonMusicRole;
+}
+
+function mapSearchedArtist(item, fallbackGenre = "Verified Artist") {
+  return {
+    id: item.id || `artist_${item.name}`,
+    name: cleanHtml(item.name),
+    genre: cleanHtml(item.role || fallbackGenre),
+    plays: "Verified Artist",
+    monthlyListeners: item.follower_count ? item.follower_count.toLocaleString() : null,
+    avatar: item.image
+      ? item.image.replace("150x150", "500x500").replace("50x50", "500x500")
+      : "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&auto=format&fit=crop&q=80",
+  };
+}
+
 // 4. 🌟 INFINITE DYNAMIC ARTIST PAGINATION
 async function fetchTopArtists(page = 1, limit = 12, query = "") {
   if (!JIOSAAVN_API_URL) return { artists: [], total: 0, hasMore: false };
@@ -239,27 +273,21 @@ async function fetchTopArtists(page = 1, limit = 12, query = "") {
           cc: "in",
           q: query.trim(),
           p: page,
-          n: limit,
+          n: limit * 2,
         },
         timeout: 6000,
       });
 
       const results = searchRes.data?.results || [];
-      const searchedArtists = results.map((item) => ({
-        id: item.id || `artist_${item.name}`,
-        name: cleanHtml(item.name),
-        genre: cleanHtml(item.role || "Verified Artist"),
-        plays: "Verified Artist",
-        monthlyListeners: item.follower_count ? item.follower_count.toLocaleString() : null,
-        avatar: item.image
-          ? item.image.replace("150x150", "500x500").replace("50x50", "500x500")
-          : "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&auto=format&fit=crop&q=80",
-      }));
+      const searchedArtists = results
+        .filter((item) => isMusicArtistRole(item.role, item.name))
+        .slice(0, limit)
+        .map((item) => mapSearchedArtist(item, "Verified Artist"));
 
       return {
         artists: searchedArtists,
         total: 1000,
-        hasMore: searchedArtists.length === limit,
+        hasMore: results.length >= limit,
       };
     } catch (err) {
       console.error("Artist query search error:", err.message);
@@ -284,20 +312,22 @@ async function fetchTopArtists(page = 1, limit = 12, query = "") {
 
         const artists = res.data?.top_artists || [];
         if (Array.isArray(artists) && artists.length > 0) {
-          cachedTopArtists = artists.map((item) => ({
-            id: item.artistid || `artist_${item.name}`,
-            name: cleanHtml(item.name),
-            genre: "Top Verified Artist",
-            plays: item.follower_count
-              ? `${(item.follower_count / 1000000).toFixed(1)}M Followers`
-              : "Top Artist",
-            monthlyListeners: item.follower_count
-              ? item.follower_count.toLocaleString()
-              : "15,000,000",
-            avatar: item.image
-              ? item.image.replace("150x150", "500x500").replace("50x50", "500x500")
-              : "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&auto=format&fit=crop&q=80",
-          }));
+          cachedTopArtists = artists
+            .filter((item) => isMusicArtistRole(item.role, item.name))
+            .map((item) => ({
+              id: item.artistid || `artist_${item.name}`,
+              name: cleanHtml(item.name),
+              genre: "Top Verified Artist",
+              plays: item.follower_count
+                ? `${(item.follower_count / 1000000).toFixed(1)}M Followers`
+                : "Top Artist",
+              monthlyListeners: item.follower_count
+                ? item.follower_count.toLocaleString()
+                : "15,000,000",
+              avatar: item.image
+                ? item.image.replace("150x150", "500x500").replace("50x50", "500x500")
+                : "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&auto=format&fit=crop&q=80",
+            }));
           lastArtistCacheTime = now;
         }
       }
@@ -328,27 +358,21 @@ async function fetchTopArtists(page = 1, limit = 12, query = "") {
         cc: "in",
         q: letter,
         p: Math.floor(page / alphabet.length) + 1,
-        n: limit,
+        n: limit * 2,
       },
       timeout: 6000,
     });
 
     const results = searchRes.data?.results || [];
-    const formatted = results.map((item) => ({
-      id: item.id || `artist_${item.name}`,
-      name: cleanHtml(item.name),
-      genre: cleanHtml(item.role || "Global Artist"),
-      plays: "Verified Artist",
-      monthlyListeners: item.follower_count ? item.follower_count.toLocaleString() : null,
-      avatar: item.image
-        ? item.image.replace("150x150", "500x500").replace("50x50", "500x500")
-        : "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&auto=format&fit=crop&q=80",
-    }));
+    const formatted = results
+      .filter((item) => isMusicArtistRole(item.role, item.name, true))
+      .slice(0, limit)
+      .map((item) => mapSearchedArtist(item, "Global Artist"));
 
     return {
       artists: formatted,
       total: 1000,
-      hasMore: formatted.length === limit,
+      hasMore: results.length >= limit,
     };
   } catch (err) {
     console.warn("Dynamic artist page search error:", err.message);
