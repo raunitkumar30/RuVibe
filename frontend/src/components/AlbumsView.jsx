@@ -224,7 +224,6 @@ export default function AlbumsView({ onOpenAddToPlaylist }) {
                 >
                   <span className="col-span-1 w-4 h-3 bg-white/10 rounded mx-auto" />
                   <div className="col-span-8 flex items-center gap-3">
-                    <div className="w-10 h-10 bg-white/10 rounded-lg shrink-0" />
                     <div className="space-y-1.5 flex-1 max-w-xs">
                       <div className="h-3.5 bg-white/10 rounded w-3/4" />
                       <div className="h-2.5 bg-white/5 rounded w-1/2" />
@@ -261,40 +260,27 @@ export default function AlbumsView({ onOpenAddToPlaylist }) {
                       isCurrent ? "bg-blue-600/10 text-blue-400" : "text-white"
                     }`}
                   >
-                    {/* Index or Equalizer */}
-                    <div className="col-span-1 text-center text-xs font-mono text-gray-500">
+                    {/* Index / Equalizer / Hover Play */}
+                    <div className="col-span-1 flex items-center justify-center text-xs font-mono text-gray-500">
                       {isThisPlaying ? (
-                        <div className="flex items-end justify-center gap-[2px] h-3.5">
-                          <span className="w-1 bg-blue-500 rounded-full animate-eq-1"></span>
-                          <span className="w-1 bg-blue-500 rounded-full animate-eq-2"></span>
-                          <span className="w-1 bg-blue-500 rounded-full animate-eq-3"></span>
-                        </div>
+                        <>
+                          <div className="flex items-end justify-center gap-[2px] h-3.5 group-hover:hidden">
+                            <span className="w-1 bg-blue-500 rounded-full animate-eq-1"></span>
+                            <span className="w-1 bg-blue-500 rounded-full animate-eq-2"></span>
+                            <span className="w-1 bg-blue-500 rounded-full animate-eq-3"></span>
+                          </div>
+                          <Pause size={14} fill="currentColor" className="hidden group-hover:block text-blue-400" />
+                        </>
                       ) : (
-                        <span>{idx + 1}</span>
+                        <>
+                          <span className="group-hover:hidden">{idx + 1}</span>
+                          <Play size={14} fill="currentColor" className="hidden group-hover:block text-white ml-0.5" />
+                        </>
                       )}
                     </div>
 
-                    {/* Title + Cover */}
-                    <div className="col-span-8 flex items-center gap-3 min-w-0 pr-4">
-                      <div className="relative w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-[#242738] border border-white/10">
-                        <img
-                          src={song.coverArt || selectedAlbum.coverArt}
-                          alt={song.title}
-                          className="w-full h-full object-cover"
-                        />
-                        <div
-                          className={`absolute inset-0 bg-black/40 flex items-center justify-center ${
-                            isThisPlaying ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                          }`}
-                        >
-                          {isThisPlaying ? (
-                            <Pause size={14} fill="currentColor" />
-                          ) : (
-                            <Play size={14} fill="currentColor" className="ml-0.5" />
-                          )}
-                        </div>
-                      </div>
-
+                    {/* Title + Artist */}
+                    <div className="col-span-8 flex items-center min-w-0 pr-4">
                       <div className="min-w-0 flex-1">
                         <p
                           className={`text-xs font-bold truncate group-hover:text-blue-400 transition-colors ${

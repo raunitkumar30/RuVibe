@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   LayoutGrid,
   Play,
@@ -10,19 +10,43 @@ import {
   Loader2,
   Sparkles,
   Search,
+  FastForward,
+  ListPlus,
+  FolderPlus,
 } from "lucide-react";
 import api from "../api/axios";
 import { usePlayerStore } from "../store/usePlayerStore";
 import { useFavoritesStore } from "../store/useFavoritesStore";
+import { useToastStore } from "../store/useToastStore";
 
 export default function GenresView({ initialGenre, onOpenAddToPlaylist }) {
   const [selectedGenre, setSelectedGenre] = useState(initialGenre || null);
   const [genreTracks, setGenreTracks] = useState([]);
   const [loadingTracks, setLoadingTracks] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeMenuTrackId, setActiveMenuTrackId] = useState(null);
+  const menuRef = useRef(null);
 
-  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore();
+  const {
+    currentTrack,
+    isPlaying,
+    playTrack,
+    togglePlay,
+    addToQueue,
+    playNextInQueue,
+  } = usePlayerStore();
   const { toggleLike, isLiked } = useFavoritesStore();
+  const { showToast } = useToastStore();
+
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setActiveMenuTrackId(null);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   const allGenres = [
     {
@@ -291,8 +315,8 @@ export default function GenresView({ initialGenre, onOpenAddToPlaylist }) {
                       {formatDuration(song.duration)}
                     </div>
 
-                    {/* Heart + Add to Playlist */}
-                    <div className="col-span-4 sm:col-span-2 flex items-center justify-end gap-2">
+                    {/* Heart + Floating 3-Dots Menu */}
+                    <div className="col-span-4 sm:col-span-2 flex items-center justify-end gap-2 relative">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -314,13 +338,62 @@ export default function GenresView({ initialGenre, onOpenAddToPlaylist }) {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (onOpenAddToPlaylist) onOpenAddToPlaylist(song);
+                          setActiveMenuTrackId(
+                            activeMenuTrackId === song._id ? null : song._id
+                          );
                         }}
                         className="text-gray-500 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
-                        title="Add to Playlist"
+                        title="More options"
                       >
                         <MoreHorizontal size={15} />
                       </button>
+
+                      {activeMenuTrackId === song._id && (
+                        <div
+                          ref={menuRef}
+                          className="absolute right-0 top-10 w-44 bg-[#1b1d2a] border border-white/10 rounded-2xl shadow-2xl p-1.5 z-50 animate-fadeIn space-y-1"
+                        >
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              playNextInQueue(song);
+                              setActiveMenuTrackId(null);
+                              showToast(`"${song.title}" will play next`);
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-gray-300 hover:text-white hover:bg-white/5 rounded-xl cursor-pointer transition-colors"
+                          >
+                            <FastForward size={14} className="text-blue-400" />
+                            <span>Play Next</span>
+                          </button>
+
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              addToQueue(song);
+                              setActiveMenuTrackId(null);
+                              showToast(`Added "${song.title}" to queue`);
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-gray-300 hover:text-white hover:bg-white/5 rounded-xl cursor-pointer transition-colors"
+                          >
+                            <ListPlus size={14} className="text-purple-400" />
+                            <span>Add to Queue</span>
+                          </button>
+
+                          {onOpenAddToPlaylist && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenAddToPlaylist(song);
+                                setActiveMenuTrackId(null);
+                              }}
+                              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-gray-300 hover:text-white hover:bg-white/5 rounded-xl cursor-pointer transition-colors"
+                            >
+                              <FolderPlus size={14} className="text-emerald-400" />
+                              <span>Add to Playlist</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );

@@ -234,14 +234,14 @@ export default function Navbar({
     radioResults.length > 0;
 
   return (
-    <header className="h-20 px-4 lg:px-8 flex items-center justify-between bg-transparent select-none shrink-0 relative z-40 border-b border-white/5 gap-3">
+    <header className="h-16 sm:h-20 px-3 sm:px-6 lg:px-8 flex items-center justify-between bg-transparent select-none shrink-0 relative z-40 border-b border-white/5 gap-2 sm:gap-3">
       {/* 1. Mobile Menu + Category Switcher */}
-      <div className="flex items-center gap-3 sm:gap-7">
+      <div className="flex items-center gap-2.5 sm:gap-7 shrink-0">
         {onOpenMobileMenu && (
           <button
             onClick={onOpenMobileMenu}
             aria-label="Open menu"
-            className="lg:hidden p-2 rounded-xl text-gray-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+            className="lg:hidden p-1.5 sm:p-2 rounded-xl text-gray-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer shrink-0"
           >
             <Menu size={20} />
           </button>
@@ -252,7 +252,7 @@ export default function Navbar({
             <button
               key={tab}
               onClick={() => onSelectCategory && onSelectCategory(tab)}
-              className={`text-xs font-bold tracking-widest transition-all cursor-pointer relative pb-2 pt-1 ${isActive
+              className={`text-[11px] sm:text-xs font-bold tracking-wider sm:tracking-widest transition-all cursor-pointer relative pb-2 pt-1 ${isActive
                 ? "text-white font-extrabold"
                 : "text-gray-400 hover:text-gray-200"
                 }`}
@@ -267,34 +267,34 @@ export default function Navbar({
       </div>
 
       {/* 2. Floating Live Search Bar with Filter Pills & Dropdown */}
-      <div ref={searchContainerRef} className="relative flex-1 max-w-xl mx-2 sm:mx-6 lg:mx-8">
+      <div ref={searchContainerRef} className="relative flex-1 min-w-0 max-w-xl mx-1 sm:mx-6 lg:mx-8">
         <div className="relative flex items-center">
           <Search
-            size={16}
-            className="absolute left-4 text-gray-400 pointer-events-none"
+            size={15}
+            className="absolute left-3 sm:left-4 text-gray-400 pointer-events-none"
           />
 
           <input
             type="text"
-            placeholder="Search songs, artists, podcasts, live radio... (Press Enter)"
+            placeholder="Search..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             onKeyDown={handleSearchSubmit}
             onFocus={() => {
               if (hasResults) setShowDropdown(true);
             }}
-            className="w-full bg-[#181a24] text-xs text-white placeholder-gray-500 pl-11 pr-10 py-2.5 rounded-full border border-white/5 focus:outline-none focus:border-blue-500/50 transition-colors shadow-inner"
+            className="w-full bg-[#181a24] text-xs text-white placeholder-gray-500 pl-9 sm:pl-11 pr-8 sm:pr-10 py-2 sm:py-2.5 rounded-full border border-white/5 focus:outline-none focus:border-blue-500/50 transition-colors shadow-inner"
           />
 
           {isSearching ? (
             <Loader2
               size={14}
-              className="absolute right-4 text-blue-500 animate-spin"
+              className="absolute right-3 sm:right-4 text-blue-500 animate-spin"
             />
           ) : searchTerm ? (
             <button
               onClick={handleClearSearch}
-              className="absolute right-4 text-gray-400 hover:text-white transition-colors cursor-pointer"
+              className="absolute right-3 sm:right-4 text-gray-400 hover:text-white transition-colors cursor-pointer"
             >
               <X size={14} />
             </button>
@@ -303,7 +303,7 @@ export default function Navbar({
 
         {/* Live Search Floating Results Dropdown */}
         {showDropdown && (
-          <div className="absolute top-12 left-0 right-0 bg-[#161722]/98 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-50 max-h-[500px] overflow-y-auto custom-scrollbar animate-fadeIn">
+          <div className="fixed inset-x-3 top-18 sm:absolute sm:inset-x-0 sm:top-12 bg-[#161722]/98 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-50 max-h-[500px] overflow-y-auto custom-scrollbar animate-fadeIn">
             {/* Filter Tabs Header */}
             <div className="flex items-center gap-1.5 p-2.5 border-b border-white/5 bg-[#12131d]/90 sticky top-0 z-10 overflow-x-auto">
               {searchTabs.map((tab) => {
@@ -518,7 +518,7 @@ export default function Navbar({
       </div>
 
       {/* 3. Action Controls: Panel Toggle & Interactive Profile Dropdown */}
-      <div className="flex items-center gap-3.5">
+      <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
         {/* Panel Toggle */}
         {onTogglePlayerCollapse && (
           <button
@@ -535,10 +535,10 @@ export default function Navbar({
           <div className="relative" ref={profileDropdownRef}>
             <button
               onClick={() => setShowProfileDropdown((prev) => !prev)}
-              className="flex items-center gap-2.5 bg-[#181a24] hover:bg-[#1e202e] p-1.5 pr-3 rounded-full border border-white/5 hover:border-white/10 transition-all cursor-pointer group shadow-md"
+              className="flex items-center gap-1.5 sm:gap-2.5 bg-[#181a24] hover:bg-[#1e202e] p-1 sm:p-1.5 pr-2 sm:pr-3 rounded-full border border-white/5 hover:border-white/10 transition-all cursor-pointer group shadow-md"
             >
               {renderUserAvatar("w-7 h-7")}
-              <div className="flex flex-col text-left">
+              <div className="hidden sm:flex flex-col text-left">
                 <span className="text-xs font-semibold text-white leading-tight group-hover:text-blue-400 transition-colors">
                   {user?.username}
                 </span>
@@ -548,14 +548,14 @@ export default function Navbar({
               </div>
               <ChevronDown
                 size={14}
-                className={`text-gray-400 transition-transform duration-200 ml-0.5 ${showProfileDropdown ? "rotate-180 text-blue-400" : ""
+                className={`text-gray-400 transition-transform duration-200 ${showProfileDropdown ? "rotate-180 text-blue-400" : ""
                   }`}
               />
             </button>
 
             {/* Dropdown Menu */}
             {showProfileDropdown && (
-              <div className="absolute right-0 mt-2.5 w-64 bg-[#161722]/98 backdrop-blur-2xl border border-white/10 rounded-2xl p-2.5 shadow-2xl z-50 animate-fadeIn space-y-1">
+              <div className="absolute right-0 mt-2.5 w-64 max-w-[calc(100vw-1.5rem)] bg-[#161722]/98 backdrop-blur-2xl border border-white/10 rounded-2xl p-2.5 shadow-2xl z-50 animate-fadeIn space-y-1">
                 {/* User Header Profile Card */}
                 <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 mb-1.5">
                   <div className="flex items-center gap-2.5">

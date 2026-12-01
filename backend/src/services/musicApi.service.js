@@ -72,6 +72,7 @@ async function getTrackMetadata(trackTitle) {
         duration: Number(song.duration) || 210,
         genre: song.language ? song.language.toUpperCase() : "Music",
         albumTitle: cleanHtml(song.album),
+        artistName: cleanHtml(song.primary_artists || song.singers || ""),
         previewUrl: decryptJioSaavnUrl(song.encrypted_media_url),
       };
     }

@@ -43,6 +43,7 @@ async function createMusic(req, res) {
     const music = await musicModel.create({
       title: cleanTitle,
       artist: req.user.id,
+      artistName: metadata?.artistName || undefined,
       isUploaded: true,
       album: album || metadata?.albumTitle,
       coverArt: coverUploadResult?.url || metadata?.coverArt,
@@ -120,10 +121,12 @@ async function getAllMusics(req, res) {
     const formatted = combined.map((track, i) => {
       const globalIndex = skip + i + 1;
       const playsCount = Math.max(15, Math.floor(98 - (globalIndex - 1) * 1.2));
+      const obj = track.toObject ? track.toObject() : track;
       return {
-        ...(track.toObject ? track.toObject() : track),
+        ...obj,
+        artist: obj.artistName || obj.artist,
         rank: String(globalIndex).padStart(2, "0"),
-        plays: track.plays || `${playsCount}M Plays`,
+        plays: obj.plays || `${playsCount}M Plays`,
       };
     });
 
@@ -325,7 +328,15 @@ async function searchMusic(req, res) {
       searchGlobalTracks(cleanQuery, limit, page),
     ]);
 
-    const deduped = dedupeTracks([...localMusics, ...globalMusics]);
+    const normalizedLocal = localMusics.map((track) => {
+      const obj = track.toObject ? track.toObject() : track;
+      return {
+        ...obj,
+        artist: obj.artistName || obj.artist,
+      };
+    });
+
+    const deduped = dedupeTracks([...globalMusics, ...normalizedLocal]);
 
     return res.status(200).json({
       message: "Search completed successfully",
@@ -468,11 +479,15 @@ async function getMyUploads(req, res) {
       .populate("artist", "username email role")
       .sort({ createdAt: -1 });
 
-    const formatted = musics.map((track, i) => ({
-      ...(track.toObject ? track.toObject() : track),
-      rank: String(i + 1).padStart(2, "0"),
-      plays: track.plays || "Uploaded Track",
-    }));
+    const formatted = musics.map((track, i) => {
+      const obj = track.toObject ? track.toObject() : track;
+      return {
+        ...obj,
+        artist: obj.artistName || obj.artist,
+        rank: String(i + 1).padStart(2, "0"),
+        plays: obj.plays || "Uploaded Track",
+      };
+    });
 
     return res.status(200).json({
       message: "Artist uploaded tracks fetched successfully",

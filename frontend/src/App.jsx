@@ -519,6 +519,7 @@ export default function App() {
             {/* VIEW 8: Browse All Genres */}
             {currentView === "genres" && (
               <GenresView
+                onOpenAddToPlaylist={(track) => setPlaylistTrackToAdd(track)}
                 onSelectGenre={(genre) => {
                   handleFilterMusic(genre);
                   handleNavigateView("explore");
