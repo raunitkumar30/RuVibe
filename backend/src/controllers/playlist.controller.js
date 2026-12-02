@@ -116,9 +116,35 @@ async function addMusicToPlaylist(req, res) {
     }
 }
 
+// 5. Remove Song from Playlist (with ownership check)
+async function removeMusicFromPlaylist(req, res) {
+    const { id, musicId } = req.params;
+
+    try {
+        const playlist = await playlistModel.findOne({ _id: id, user: req.user.id });
+        if (!playlist) {
+            return res.status(404).json({ message: "Playlist not found or unauthorized" });
+        }
+
+        playlist.musics = playlist.musics.filter(
+            (m) => String(m) !== String(musicId)
+        );
+        await playlist.save();
+
+        return res.status(200).json({
+            message: "Song removed from playlist",
+            musicId,
+        });
+    } catch (error) {
+        console.error("Remove from playlist error:", error);
+        return res.status(500).json({ message: "Failed to remove song from playlist" });
+    }
+}
+
 module.exports = {
     createPlaylist,
     getMyPlaylists,
     getPlaylistById,
     addMusicToPlaylist,
+    removeMusicFromPlaylist,
 };

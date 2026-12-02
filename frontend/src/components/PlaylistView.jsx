@@ -1,17 +1,20 @@
 import React, { useEffect, useState } from "react";
-import { ListMusic, Play, Pause, Heart, Loader2, ArrowLeft } from "lucide-react";
+import { ListMusic, Play, Pause, Heart, Loader2, ArrowLeft, Trash2 } from "lucide-react";
 import api from "../api/axios";
 import { usePlayerStore } from "../store/usePlayerStore";
 import { useFavoritesStore } from "../store/useFavoritesStore";
+import { useToastStore } from "../store/useToastStore";
 
 export default function PlaylistView({ playlist: initialPlaylist, playlistId, playlistName, onBack }) {
   const [playlist, setPlaylist] = useState(initialPlaylist || null);
   const [loading, setLoading] = useState(!initialPlaylist?.musics?.length);
+  const [removingId, setRemovingId] = useState(null);
 
   const activeId = playlistId || initialPlaylist?._id;
 
   const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore();
   const { toggleLike, isLiked } = useFavoritesStore();
+  const { showToast } = useToastStore();
 
   useEffect(() => {
     if (initialPlaylist && initialPlaylist._id !== playlist?._id) {
@@ -52,6 +55,28 @@ export default function PlaylistView({ playlist: initialPlaylist, playlistId, pl
   const handlePlayAll = () => {
     if (tracks.length > 0) {
       playTrack(tracks[0], tracks);
+    }
+  };
+
+  const handleRemoveTrack = async (e, track) => {
+    e.stopPropagation();
+    if (!activeId || !track?._id) return;
+    setRemovingId(track._id);
+    try {
+      await api.delete(`/playlists/${activeId}/remove/${track._id}`);
+      setPlaylist((prev) =>
+        prev
+          ? {
+              ...prev,
+              musics: (prev.musics || []).filter((m) => String(m._id) !== String(track._id)),
+            }
+          : prev
+      );
+      showToast(`Removed "${track.title}" from playlist`, "info");
+    } catch (err) {
+      showToast(err.response?.data?.message || "Failed to remove song", "error");
+    } finally {
+      setRemovingId(null);
     }
   };
 
@@ -124,9 +149,11 @@ export default function PlaylistView({ playlist: initialPlaylist, playlistId, pl
               const isThisTrackPlaying =
                 currentTrack?._id === track._id && isPlaying;
               const artistName =
-                typeof track.artist === "object"
-                  ? track.artist?.username
-                  : track.artist || "Artist";
+                track.artistName ||
+                (typeof track.artist === "object"
+                  ? track.artist?.username || track.artist?.name
+                  : track.artist) ||
+                "Artist";
 
               return (
                 <div
@@ -201,6 +228,19 @@ export default function PlaylistView({ playlist: initialPlaylist, playlistId, pl
                           ).padStart(2, "0")}`
                         : "3:30"}
                     </span>
+
+                    <button
+                      onClick={(e) => handleRemoveTrack(e, track)}
+                      disabled={removingId === track._id}
+                      className="p-1.5 text-gray-500 hover:text-red-400 rounded-lg hover:bg-red-500/10 transition-colors cursor-pointer disabled:opacity-40"
+                      title="Remove from playlist"
+                    >
+                      {removingId === track._id ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <Trash2 size={15} />
+                      )}
+                    </button>
                   </div>
                 </div>
               );

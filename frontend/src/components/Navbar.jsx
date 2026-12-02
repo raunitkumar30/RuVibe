@@ -580,7 +580,7 @@ export default function Navbar({
                   </div>
                 </div>
 
-                {/* Role Specific Actions */}
+                {/* Artist Studio Actions (for Artists) */}
                 {user?.role === "artist" ? (
                   <>
                     <button
@@ -610,57 +610,56 @@ export default function Navbar({
                     </button>
                   </>
                 ) : (
-                  <>
-                    <button
-                      onClick={() => {
-                        setShowProfileDropdown(false);
-                        const moods = [
-                          "Chill Hits",
-                          "Pop Hits",
-                          "Acoustic Vibes",
-                          "Trending Today",
-                          "Top 50 Global",
-                          "Hip Hop",
-                        ];
-                        const randomMood = moods[Math.floor(Math.random() * moods.length)];
-                        if (onFilterMusic) onFilterMusic(randomMood);
-                        showToast(`✨ Curating ${randomMood} for you!`, "info");
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-all text-left cursor-pointer"
-                    >
-                      <Sparkles size={14} className="text-purple-400" />
-                      <span>Curate Music for Me</span>
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        setShowProfileDropdown(false);
-                        if (onFilterMusic) onFilterMusic("Top Charts");
-                        showToast("Loaded daily personalized mix", "info");
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-all text-left cursor-pointer"
-                    >
-                      <Headphones size={14} className="text-blue-400" />
-                      <span>Daily Flow Mix</span>
-                    </button>
-
-                    <button
-                      onClick={async () => {
-                        setShowProfileDropdown(false);
-                        const res = await becomeArtist();
-                        if (res.success) {
-                          showToast("Welcome to Artist Studio! You can now upload tracks.");
-                        } else {
-                          showToast(res.message || "Could not upgrade account", "error");
-                        }
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10 transition-all text-left cursor-pointer"
-                    >
-                      <Upload size={14} className="text-emerald-400" />
-                      <span>Switch to Artist Studio</span>
-                    </button>
-                  </>
+                  <button
+                    onClick={async () => {
+                      setShowProfileDropdown(false);
+                      const res = await becomeArtist();
+                      if (res.success) {
+                        showToast("Welcome to Artist Studio! You can now upload tracks.");
+                      } else {
+                        showToast(res.message || "Could not upgrade account", "error");
+                      }
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10 transition-all text-left cursor-pointer"
+                  >
+                    <Upload size={14} className="text-emerald-400" />
+                    <span>Unlock Artist Studio</span>
+                  </button>
                 )}
+
+                {/* Listener Curation Actions (available to both Listeners & Artists) */}
+                <button
+                  onClick={() => {
+                    setShowProfileDropdown(false);
+                    const moods = [
+                      "Chill Hits",
+                      "Pop Hits",
+                      "Acoustic Vibes",
+                      "Trending Today",
+                      "Top 50 Global",
+                      "Hip Hop",
+                    ];
+                    const randomMood = moods[Math.floor(Math.random() * moods.length)];
+                    if (onFilterMusic) onFilterMusic(randomMood);
+                    showToast(`✨ Curating ${randomMood} for you!`, "info");
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-all text-left cursor-pointer"
+                >
+                  <Sparkles size={14} className="text-purple-400" />
+                  <span>Curate Music for Me</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setShowProfileDropdown(false);
+                    if (onFilterMusic) onFilterMusic("Top Charts");
+                    showToast("Loaded daily personalized mix", "info");
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-all text-left cursor-pointer"
+                >
+                  <Headphones size={14} className="text-blue-400" />
+                  <span>Daily Flow Mix</span>
+                </button>
 
                 {/* Clear Listening History */}
                 <button

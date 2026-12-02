@@ -9,5 +9,6 @@ router.post("/", authMiddleware.authUser, asyncHandler(playlistController.create
 router.get("/", authMiddleware.authUser, asyncHandler(playlistController.getMyPlaylists));
 router.get("/:id", authMiddleware.authUser, asyncHandler(playlistController.getPlaylistById));
 router.post("/:id/add", authMiddleware.authUser, asyncHandler(playlistController.addMusicToPlaylist));
+router.delete("/:id/remove/:musicId", authMiddleware.authUser, asyncHandler(playlistController.removeMusicFromPlaylist));
 
 module.exports = router;
