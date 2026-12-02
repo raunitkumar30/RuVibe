@@ -15,6 +15,9 @@ import {
 import api from "../api/axios";
 import { usePlayerStore } from "../store/usePlayerStore";
 import { useFavoritesStore } from "../store/useFavoritesStore";
+import { useAuthStore } from "../store/useAuthStore";
+import { useToastStore } from "../store/useToastStore";
+import TrackActionMenu from "./TrackActionMenu";
 
 export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist }) {
   const [selectedArtist, setSelectedArtist] = useState(null);
@@ -34,6 +37,65 @@ export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist
 
   const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore();
   const { toggleLike, isLiked } = useFavoritesStore();
+  const { isAuthenticated, user } = useAuthStore();
+  const { showToast } = useToastStore();
+
+  const getArtistFollowKey = (artist) =>
+    String(artist?.id || artist?.name || "").toLowerCase().trim();
+
+  const getFollowedStorageKey = () =>
+    user?.id ? `ruvibe_followed_artists_${user.id}` : null;
+
+  useEffect(() => {
+    if (!isAuthenticated || !selectedArtist) {
+      setIsFollowing(false);
+      return;
+    }
+    const storageKey = getFollowedStorageKey();
+    const artistKey = getArtistFollowKey(selectedArtist);
+    if (!storageKey || !artistKey) {
+      setIsFollowing(false);
+      return;
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
+      setIsFollowing(Array.isArray(saved) && saved.includes(artistKey));
+    } catch {
+      setIsFollowing(false);
+    }
+  }, [selectedArtist, isAuthenticated, user?.id]);
+
+  const handleToggleFollow = () => {
+    if (!isAuthenticated) {
+      showToast("Please sign in to follow artists", "info");
+      window.dispatchEvent(new CustomEvent("ruvibe:open-auth"));
+      return;
+    }
+    const storageKey = getFollowedStorageKey();
+    const artistKey = getArtistFollowKey(selectedArtist);
+    const nextState = !isFollowing;
+    setIsFollowing(nextState);
+
+    if (storageKey && artistKey) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
+        const list = Array.isArray(saved) ? saved : [];
+        const updated = nextState
+          ? Array.from(new Set([...list, artistKey]))
+          : list.filter((k) => k !== artistKey);
+        localStorage.setItem(storageKey, JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    showToast(
+      nextState
+        ? `Following ${selectedArtist.name}`
+        : `Unfollowed ${selectedArtist.name}`,
+      nextState ? "success" : "info"
+    );
+  };
 
   // Sync selected artist when initialArtist is passed
   useEffect(() => {
@@ -273,7 +335,7 @@ export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist
                   <span>Play All Songs</span>
                 </button>
                 <button
-                  onClick={() => setIsFollowing((prev) => !prev)}
+                  onClick={handleToggleFollow}
                   className={`flex items-center gap-2 px-5 py-3 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                     isFollowing
                       ? "bg-white/10 border-blue-400 text-blue-400"
@@ -401,6 +463,11 @@ export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist
                       >
                         <Heart size={16} fill={liked ? "currentColor" : "none"} />
                       </button>
+
+                      <TrackActionMenu
+                        track={song}
+                        onAddToPlaylist={onOpenAddToPlaylist}
+                      />
                     </div>
                   </div>
                 );

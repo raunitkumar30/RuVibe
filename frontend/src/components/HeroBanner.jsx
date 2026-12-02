@@ -70,8 +70,12 @@ export default function HeroBanner({ featuredTrack, allTracks = [] }) {
           </button>
 
           <button
-            onClick={() => toggleLike(track)}
-            className={`w-11 h-11 rounded-full border flex items-center justify-center transition-all active:scale-125 cursor-pointer ${
+            onClick={() => {
+              if (!track.uri || track._id === "demo_featured") return;
+              toggleLike(track);
+            }}
+            disabled={!track.uri || track._id === "demo_featured"}
+            className={`w-11 h-11 rounded-full border flex items-center justify-center transition-all active:scale-125 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
               isLiked(track._id)
                 ? "bg-red-500/20 border-red-500 text-red-500"
                 : "border-white/15 text-gray-300 hover:text-white hover:border-white/30 bg-white/5"

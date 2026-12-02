@@ -13,6 +13,7 @@ import {
 import api from "../api/axios";
 import { usePlayerStore } from "../store/usePlayerStore";
 import { useFavoritesStore } from "../store/useFavoritesStore";
+import TrackActionMenu from "./TrackActionMenu";
 
 export default function AlbumsView({ onOpenAddToPlaylist }) {
   const [albums, setAlbums] = useState([]);
@@ -301,7 +302,7 @@ export default function AlbumsView({ onOpenAddToPlaylist }) {
                     </div>
 
                     {/* Actions */}
-                    <div className="col-span-3 sm:col-span-1 flex items-center justify-end">
+                    <div className="col-span-3 sm:col-span-1 flex items-center justify-end gap-1">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -314,6 +315,11 @@ export default function AlbumsView({ onOpenAddToPlaylist }) {
                       >
                         <Heart size={16} fill={liked ? "currentColor" : "none"} />
                       </button>
+
+                      <TrackActionMenu
+                        track={song}
+                        onAddToPlaylist={onOpenAddToPlaylist}
+                      />
                     </div>
                   </div>
                 );

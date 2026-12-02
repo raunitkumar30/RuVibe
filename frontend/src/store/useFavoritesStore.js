@@ -1,11 +1,16 @@
 import { create } from "zustand";
 import api from "../api/axios";
 import { useToastStore } from "./useToastStore";
+import { useAuthStore } from "./useAuthStore";
 
 export const useFavoritesStore = create((set, get) => ({
   likedSongs: [],
   likedSongIds: new Set(),
   isLoading: false,
+
+  clearFavorites: () => {
+    set({ likedSongs: [], likedSongIds: new Set(), isLoading: false });
+  },
 
   // 1. Fetch user's liked songs from database
   fetchLikedSongs: async () => {
@@ -23,6 +28,14 @@ export const useFavoritesStore = create((set, get) => ({
   // 2. Toggle like on a track & show notification
   toggleLike: async (track) => {
     if (!track?._id) return;
+
+    if (!useAuthStore.getState().isAuthenticated) {
+      useToastStore.getState().showToast("Please sign in to like songs", "info");
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("ruvibe:open-auth"));
+      }
+      return;
+    }
 
     const { likedSongs, likedSongIds } = get();
     const isCurrentlyLiked = likedSongIds.has(track._id);

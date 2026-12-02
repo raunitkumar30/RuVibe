@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import api from "../api/axios";
+import { useFavoritesStore } from "./useFavoritesStore";
 
 export const useAuthStore = create((set) => ({
   user: null,              // Holds { id, username, email, role }
@@ -139,6 +140,7 @@ export const useAuthStore = create((set) => ({
       localStorage.removeItem("ruvibe_token");
     }
 
+    useFavoritesStore.getState().clearFavorites();
     set({ user: null, isAuthenticated: false });
   },
 }));
@@ -147,6 +149,7 @@ export const useAuthStore = create((set) => ({
 if (typeof window !== "undefined") {
   window.addEventListener("ruvibe:unauthorized", () => {
     localStorage.removeItem("ruvibe_token");
+    useFavoritesStore.getState().clearFavorites();
     useAuthStore.setState({ user: null, isAuthenticated: false });
   });
 }

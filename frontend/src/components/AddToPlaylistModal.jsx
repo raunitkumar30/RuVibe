@@ -2,8 +2,9 @@ import React, { useEffect, useState } from "react";
 import { X, Plus, Check, ListMusic, Loader2 } from "lucide-react";
 import api from "../api/axios";
 import { useToastStore } from "../store/useToastStore";
+import { useAuthStore } from "../store/useAuthStore";
 
-export default function AddToPlaylistModal({ isOpen, onClose, track }) {
+export default function AddToPlaylistModal({ isOpen, onClose, track, onRequireAuth }) {
   const [playlists, setPlaylists] = useState([]);
   const [loading, setLoading] = useState(false);
   const [addedMap, setAddedMap] = useState({});
@@ -11,11 +12,18 @@ export default function AddToPlaylistModal({ isOpen, onClose, track }) {
   const [creating, setCreating] = useState(false);
 
   const { showToast } = useToastStore();
+  const { isAuthenticated } = useAuthStore();
 
   const isModalOpen = isOpen !== undefined ? isOpen : Boolean(track);
 
   useEffect(() => {
     if (!isModalOpen) return;
+
+    if (!isAuthenticated) {
+      showToast("Please sign in to save tracks to playlists", "info");
+      if (onRequireAuth) onRequireAuth();
+      return;
+    }
 
     async function loadPlaylists() {
       setLoading(true);

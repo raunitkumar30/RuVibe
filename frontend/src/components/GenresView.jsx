@@ -13,6 +13,7 @@ import {
   FastForward,
   ListPlus,
   FolderPlus,
+  Plus,
 } from "lucide-react";
 import api from "../api/axios";
 import { usePlayerStore } from "../store/usePlayerStore";
@@ -23,6 +24,9 @@ export default function GenresView({ initialGenre, onOpenAddToPlaylist }) {
   const [selectedGenre, setSelectedGenre] = useState(initialGenre || null);
   const [genreTracks, setGenreTracks] = useState([]);
   const [loadingTracks, setLoadingTracks] = useState(false);
+  const [tracksPage, setTracksPage] = useState(1);
+  const [loadingMoreTracks, setLoadingMoreTracks] = useState(false);
+  const [hasMoreTracks, setHasMoreTracks] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeMenuTrackId, setActiveMenuTrackId] = useState(null);
   const menuRef = useRef(null);
@@ -135,20 +139,24 @@ export default function GenresView({ initialGenre, onOpenAddToPlaylist }) {
     },
   ];
 
-  // Load songs dynamically when a genre is selected
+  // Load songs dynamically when a genre is selected (Page 1, limit 30)
   useEffect(() => {
     if (!selectedGenre) return;
 
     async function fetchGenreSongs() {
       setLoadingTracks(true);
+      setTracksPage(1);
       try {
         const res = await api.get(
-          `/music/search?q=${encodeURIComponent(selectedGenre.name)}`
+          `/music/search?q=${encodeURIComponent(selectedGenre.name)}&page=1&limit=30`
         );
-        setGenreTracks(res.data?.musics || []);
+        const results = res.data?.musics || [];
+        setGenreTracks(results);
+        setHasMoreTracks(res.data?.hasMore ?? results.length >= 20);
       } catch (err) {
         console.error("Failed to load genre songs:", err);
         setGenreTracks([]);
+        setHasMoreTracks(false);
       } finally {
         setLoadingTracks(false);
       }
@@ -156,6 +164,35 @@ export default function GenresView({ initialGenre, onOpenAddToPlaylist }) {
 
     fetchGenreSongs();
   }, [selectedGenre]);
+
+  const handleLoadMoreTracks = async () => {
+    if (!selectedGenre || loadingMoreTracks || !hasMoreTracks) return;
+    setLoadingMoreTracks(true);
+    const nextPage = tracksPage + 1;
+
+    try {
+      const res = await api.get(
+        `/music/search?q=${encodeURIComponent(selectedGenre.name)}&page=${nextPage}&limit=30`
+      );
+      const newTracks = res.data?.musics || [];
+
+      if (newTracks.length > 0) {
+        setGenreTracks((prev) => {
+          const existingIds = new Set(prev.map((t) => t._id));
+          const uniqueNew = newTracks.filter((t) => !existingIds.has(t._id));
+          return [...prev, ...uniqueNew];
+        });
+        setTracksPage(nextPage);
+        setHasMoreTracks(res.data?.hasMore ?? newTracks.length >= 20);
+      } else {
+        setHasMoreTracks(false);
+      }
+    } catch (err) {
+      console.error("Error loading more genre songs:", err);
+    } finally {
+      setLoadingMoreTracks(false);
+    }
+  };
 
   const formatDuration = (seconds) => {
     if (!seconds || isNaN(seconds)) return "3:30";
@@ -398,6 +435,28 @@ export default function GenresView({ initialGenre, onOpenAddToPlaylist }) {
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {hasMoreTracks && !loadingTracks && (
+            <div className="pt-5 flex justify-center">
+              <button
+                onClick={handleLoadMoreTracks}
+                disabled={loadingMoreTracks}
+                className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-gray-200 transition-all cursor-pointer disabled:opacity-50"
+              >
+                {loadingMoreTracks ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin text-blue-400" />
+                    <span>Loading more songs...</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus size={14} className="text-blue-400" />
+                    <span>Load More Songs</span>
+                  </>
+                )}
+              </button>
             </div>
           )}
         </div>

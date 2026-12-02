@@ -95,7 +95,6 @@ export default function FullScreenPlayer({ isOpen, onClose, onSeek }) {
       isMounted = false;
     };
   }, [isOpen, showLyrics, track?.title, artistName]);
-
   if (!isOpen || !track) return null;
 
   const formatTime = (seconds) => {

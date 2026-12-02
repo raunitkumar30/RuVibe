@@ -79,9 +79,12 @@ export default function App() {
   const { fetchLikedSongs, toggleLike } = useFavoritesStore();
   const { toast, showToast } = useToastStore();
 
-  // 1. Check existing session ONCE on mount
+  // 1. Check existing session ONCE on mount & listen for auth-required events
   useEffect(() => {
     checkAuth();
+    const handleOpenAuth = () => setIsAuthOpen(true);
+    window.addEventListener("ruvibe:open-auth", handleOpenAuth);
+    return () => window.removeEventListener("ruvibe:open-auth", handleOpenAuth);
   }, []);
 
   // 2. Fetch Initial Songs (Page 1)
@@ -495,6 +498,7 @@ export default function App() {
             {/* VIEW 4: Verified Artists Directory */}
             {currentView === "artists" && (
               <ArtistsView
+                onOpenAddToPlaylist={(track) => setPlaylistTrackToAdd(track)}
                 onSelectArtist={(artist) => {
                   const name = typeof artist === "object" ? artist.name : artist;
                   handleFilterMusic(name);
@@ -506,12 +510,17 @@ export default function App() {
             {currentView === "artist-profile" && selectedArtist && (
               <ArtistsView
                 initialArtist={selectedArtist}
+                onOpenAddToPlaylist={(track) => setPlaylistTrackToAdd(track)}
                 onBack={() => handleNavigateView("explore")}
               />
             )}
 
             {/* VIEW 6: Studio Albums Catalog */}
-            {currentView === "albums" && <AlbumsView />}
+            {currentView === "albums" && (
+              <AlbumsView
+                onOpenAddToPlaylist={(track) => setPlaylistTrackToAdd(track)}
+              />
+            )}
 
             {/* VIEW 7: Recently Played History */}
             {currentView === "recent" && <RecentView />}
