@@ -163,6 +163,107 @@ async function searchGlobalTracks(query, limit = 15, page = 1) {
   return [];
 }
 
+function matchesArtistName(trackArtist, targetArtist) {
+  const haystack = cleanHtml(trackArtist || "").toLowerCase();
+  const needle = String(targetArtist || "").toLowerCase().trim();
+  if (!haystack || !needle) return false;
+  if (haystack.includes(needle)) return true;
+
+  const words = needle.split(/\s+/).filter((w) => w.length >= 2);
+  return words.length > 0 && words.every((w) => haystack.includes(w));
+}
+
+// 2B. Fetch tracks strictly belonging to a specific artist (JioSaavn + iTunes global fallback)
+async function searchArtistTracks(artistName, limit = 30, page = 1) {
+  if (!artistName || artistName.trim() === "") return [];
+
+  const cleanArtist = artistName.trim();
+  let matched = [];
+
+  if (JIOSAAVN_API_URL) {
+    try {
+      const response = await axios.get(JIOSAAVN_API_URL, {
+        params: {
+          __call: "search.getResults",
+          _format: "json",
+          _marker: "0",
+          cc: "in",
+          includeMetaTags: "1",
+          q: cleanArtist,
+          p: page,
+          n: Math.min(50, limit * 2),
+        },
+        timeout: 6000,
+      });
+
+      const results = response.data?.results || [];
+      matched = results
+        .map((item) => {
+          const fullAudioUrl = decryptJioSaavnUrl(item.encrypted_media_url);
+          const artistStr = cleanHtml(item.primary_artists || item.singers || "");
+          if (!fullAudioUrl || !matchesArtistName(artistStr, cleanArtist)) return null;
+
+          const coverArt = item.image
+            ? item.image.replace("150x150", "500x500").replace("50x50", "500x500")
+            : "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500&auto=format&fit=crop&q=80";
+
+          return {
+            _id: `global_${item.id}`,
+            title: cleanHtml(item.song),
+            artist: artistStr,
+            album: cleanHtml(item.album || "Single"),
+            coverArt,
+            uri: fullAudioUrl,
+            duration: Number(item.duration) || 210,
+            genre: (item.language || "Music").toUpperCase(),
+            isExternal: true,
+          };
+        })
+        .filter(Boolean);
+    } catch (error) {
+      console.error("JioSaavn artist tracks error:", error.message);
+    }
+  }
+
+  // Supplement with iTunes global catalog when JioSaavn has few matches (e.g. Western artists)
+  if (matched.length < 10 && ITUNES_API_URL) {
+    try {
+      const itunesRes = await axios.get(ITUNES_API_URL, {
+        params: {
+          term: cleanArtist,
+          entity: "song",
+          attribute: "artistTerm",
+          limit,
+          offset: (page - 1) * limit,
+        },
+        timeout: 5000,
+      });
+
+      const itunesTracks = (itunesRes.data?.results || [])
+        .filter((item) => item.previewUrl && matchesArtistName(item.artistName, cleanArtist))
+        .map((item) => ({
+          _id: `global_${item.trackId}`,
+          title: item.trackName,
+          artist: item.artistName,
+          album: item.collectionName || "Single",
+          coverArt: item.artworkUrl100
+            ? item.artworkUrl100.replace("100x100bb", "600x600bb")
+            : "https://via.placeholder.com/600",
+          uri: item.previewUrl,
+          duration: Math.round((item.trackTimeMillis || 30000) / 1000),
+          genre: item.primaryGenreName || "Music",
+          isExternal: true,
+        }));
+
+      matched = [...matched, ...itunesTracks];
+    } catch {
+      // Ignore iTunes fallback errors
+    }
+  }
+
+  return matched.slice(0, limit);
+}
+
 // 3. 🌟 100% DYNAMIC LIVE TOP CHARTS
 async function fetchLiveTopCharts(limit = 15, page = 1) {
   const skip = (page - 1) * limit;
@@ -617,6 +718,7 @@ async function getSongLyrics(artist, title) {
 module.exports = {
   getTrackMetadata,
   searchGlobalTracks,
+  searchArtistTracks,
   fetchLiveTopCharts,
   fetchTopArtists,
   fetchTopAlbums,

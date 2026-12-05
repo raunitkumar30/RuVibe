@@ -7,6 +7,7 @@ const {
 const {
   getTrackMetadata,
   searchGlobalTracks,
+  searchArtistTracks,
   fetchLiveTopCharts,
   fetchTopArtists,
   fetchTopAlbums,
@@ -308,6 +309,7 @@ async function searchMusic(req, res) {
   }
 
   const cleanQuery = String(q).trim().slice(0, 100);
+  const artistOnly = req.query.artistOnly === "true" || req.query.artistOnly === "1";
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 30));
   const safeRegex = new RegExp(escapeRegex(cleanQuery), "i");
@@ -320,21 +322,33 @@ async function searchMusic(req, res) {
               $or: [
                 { title: { $regex: safeRegex } },
                 { genre: { $regex: safeRegex } },
+                ...(artistOnly ? [{ artistName: { $regex: safeRegex } }] : []),
               ],
             })
             .populate("artist", "username email role")
             .limit(10)
         : Promise.resolve([]),
-      searchGlobalTracks(cleanQuery, limit, page),
+      artistOnly
+        ? searchArtistTracks(cleanQuery, limit, page)
+        : searchGlobalTracks(cleanQuery, limit, page),
     ]);
 
-    const normalizedLocal = localMusics.map((track) => {
-      const obj = track.toObject ? track.toObject() : track;
-      return {
-        ...obj,
-        artist: obj.artistName || obj.artist,
-      };
-    });
+    const normalizedLocal = localMusics
+      .map((track) => {
+        const obj = track.toObject ? track.toObject() : track;
+        return {
+          ...obj,
+          artist: obj.artistName || obj.artist,
+        };
+      })
+      .filter((obj) => {
+        if (!artistOnly) return true;
+        const art =
+          typeof obj.artist === "object"
+            ? obj.artist?.username || obj.artist?.name || ""
+            : obj.artist || "";
+        return String(art).toLowerCase().includes(cleanQuery.toLowerCase());
+      });
 
     const deduped = dedupeTracks([...globalMusics, ...normalizedLocal]);
 

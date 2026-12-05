@@ -202,7 +202,7 @@ export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist
       try {
         const queryName = selectedArtist.name;
         const res = await api.get(
-          `/music/search?q=${encodeURIComponent(queryName)}&page=1&limit=30`
+          `/music/search?q=${encodeURIComponent(queryName)}&page=1&limit=30&artistOnly=true`
         );
         const results = res.data?.musics || [];
         setArtistTracks(results);
@@ -224,7 +224,7 @@ export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist
 
     try {
       const res = await api.get(
-        `/music/search?q=${encodeURIComponent(selectedArtist.name)}&page=${nextPage}&limit=30`
+        `/music/search?q=${encodeURIComponent(selectedArtist.name)}&page=${nextPage}&limit=30&artistOnly=true`
       );
       const newTracks = res.data?.musics || [];
 
