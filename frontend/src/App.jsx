@@ -10,9 +10,11 @@ import { useToastStore } from "./store/useToastStore";
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
 import HeroBanner from "./components/HeroBanner";
+import QuickPicks from "./components/QuickPicks";
 import TopArtists from "./components/TopArtists";
 import TopCharts from "./components/TopCharts";
-import RightPlayer from "./components/RightPlayer";
+import ExploreAlbums from "./components/ExploreAlbums";
+import BottomPlayer from "./components/BottomPlayer";
 
 // Secondary views & modals (code-split via React.lazy)
 const AuthModal = lazy(() => import("./components/AuthModal"));
@@ -43,6 +45,7 @@ export default function App() {
   const [currentView, setCurrentView] = useState("explore");
   const [selectedPlaylist, setSelectedPlaylist] = useState(null);
   const [selectedArtist, setSelectedArtist] = useState(null);
+  const [selectedAlbum, setSelectedAlbum] = useState(null);
   const [playlistTrackToAdd, setPlaylistTrackToAdd] = useState(null);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -55,6 +58,8 @@ export default function App() {
   const [loadingMoreSongs, setLoadingMoreSongs] = useState(false);
   const [hasMoreSongs, setHasMoreSongs] = useState(true);
   const [activeFilter, setActiveFilter] = useState("");
+  const [selectedLanguage, setSelectedLanguage] = useState("All");
+  const languageTabs = ["All", "Hindi", "Punjabi", "English", "Tamil"];
 
   const {
     currentTrack,
@@ -335,10 +340,14 @@ export default function App() {
       if (normalized === "artist-profile" && !event.state?.selectedArtist) {
         normalized = "explore";
       }
+      if (normalized === "album-detail" && !event.state?.selectedAlbum) {
+        normalized = "explore";
+      }
 
       setCurrentView(normalized);
       setSelectedPlaylist(event.state?.selectedPlaylist || null);
       setSelectedArtist(event.state?.selectedArtist || null);
+      setSelectedAlbum(event.state?.selectedAlbum || null);
     };
 
     window.addEventListener("popstate", handlePopState);
@@ -350,12 +359,14 @@ export default function App() {
     setCurrentView(normalized);
     setSelectedPlaylist(extraState.playlist || null);
     setSelectedArtist(extraState.artist || null);
+    setSelectedAlbum(extraState.album || null);
 
     window.history.pushState(
       {
         view: normalized,
         selectedPlaylist: extraState.playlist || null,
         selectedArtist: extraState.artist || null,
+        selectedAlbum: extraState.album || null,
       },
       "",
       `#${normalized}`
@@ -363,7 +374,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-dvh w-screen bg-[#11121a] text-white overflow-hidden select-none relative">
+    <div className="flex flex-col h-dvh w-screen bg-[#11121a] text-white overflow-hidden select-none relative">
       {/* Hidden Native Audio Element */}
       <audio
         ref={audioRef}
@@ -374,7 +385,7 @@ export default function App() {
 
       {/* Floating Animated Toast Notification */}
       {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#1c1e2b]/95 backdrop-blur-md text-white text-xs font-semibold px-5 py-3 rounded-full border border-white/10 shadow-2xl flex items-center gap-2.5 animate-bounce">
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-[#1c1e2b]/95 backdrop-blur-md text-white text-xs font-semibold px-5 py-3 rounded-full border border-white/10 shadow-2xl flex items-center gap-2.5 animate-bounce">
           {toast.type === "heart" ? (
             <Heart size={16} className="text-red-500 fill-red-500" />
           ) : toast.type === "info" ? (
@@ -395,88 +406,115 @@ export default function App() {
         />
       </Suspense>
 
-      {/* COLUMN 1: Left Sidebar */}
-      <Sidebar
-        currentView={currentView}
-        activeTab={currentView}
-        onSelectView={handleNavigateView}
-        setActiveTab={handleNavigateView}
-        onSelectPlaylist={(pl) => {
-          handleNavigateView("playlist", { playlist: pl });
-        }}
-        onRequireAuth={() => setIsAuthOpen(true)}
-        isOpen={isMobileMenuOpen}
-        onClose={() => setIsMobileMenuOpen(false)}
-      />
-
-      {/* COLUMN 2: Center Dashboard */}
-      <div className="flex-1 flex flex-col h-dvh overflow-hidden">
-        {/* Navbar */}
-        <Navbar
-          onOpenAuth={() => setIsAuthOpen(true)}
-          onOpenUpload={() => setIsUploadOpen(true)}
-          onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
-          currentCategory={activeCategory}
-          activeCategory={activeCategory}
-          onSelectCategory={(tab) => {
-            if (tab === "LIVE") handleNavigateView("radio");
-            else if (tab === "PODCAST") handleNavigateView("podcast");
-            else handleNavigateView("explore");
+      {/* Top Shell: Sidebar + Center Dashboard */}
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        {/* COLUMN 1: Left Sidebar */}
+        <Sidebar
+          currentView={currentView}
+          activeTab={currentView}
+          onSelectView={handleNavigateView}
+          setActiveTab={handleNavigateView}
+          onSelectPlaylist={(pl) => {
+            handleNavigateView("playlist", { playlist: pl });
           }}
-          onFilterMusic={handleFilterMusic}
-          onSelectArtist={(artist) => {
-            const name = typeof artist === "object" ? artist.name : artist;
-            handleFilterMusic(name);
-          }}
-          onShowMyUploads={handleShowMyUploads}
+          onRequireAuth={() => setIsAuthOpen(true)}
+          isOpen={isMobileMenuOpen}
+          onClose={() => setIsMobileMenuOpen(false)}
         />
 
-        {/* Scrollable View Area below Navbar */}
-        <main className="flex-1 overflow-y-auto px-4 lg:px-8 py-6 pb-24 xl:pb-6 space-y-7 custom-scrollbar">
-          {/* VIEW 1: Explore / Home */}
-          {currentView === "explore" && (
-            <div className="space-y-6">
-              {activeFilter && (
-                <div className="flex items-center justify-between bg-blue-600/10 border border-blue-500/30 px-4 py-2.5 rounded-2xl">
-                  <span className="text-xs font-semibold text-blue-300">
-                    Showing tracks for:{" "}
-                    <strong className="text-white font-bold">{activeFilter}</strong>
-                  </span>
-                  <button
-                    onClick={fetchAllTracks}
-                    className="flex items-center gap-1 text-xs text-gray-400 hover:text-white transition-colors cursor-pointer"
-                  >
-                    <X size={14} />
-                    <span>Clear filter</span>
-                  </button>
-                </div>
-              )}
+        {/* COLUMN 2: Center Dashboard */}
+        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+          {/* Navbar */}
+          <Navbar
+            onOpenAuth={() => setIsAuthOpen(true)}
+            onOpenUpload={() => setIsUploadOpen(true)}
+            onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
+            currentCategory={activeCategory}
+            activeCategory={activeCategory}
+            onSelectCategory={(tab) => {
+              if (tab === "LIVE") handleNavigateView("radio");
+              else if (tab === "PODCAST") handleNavigateView("podcast");
+              else handleNavigateView("explore");
+            }}
+            onFilterMusic={handleFilterMusic}
+            onSelectArtist={(artist) => {
+              const name = typeof artist === "object" ? artist.name : artist;
+              handleFilterMusic(name);
+            }}
+            onShowMyUploads={handleShowMyUploads}
+          />
 
-              <HeroBanner featuredTrack={tracks[0]} allTracks={tracks} />
+          {/* Scrollable View Area below Navbar */}
+          <main className="flex-1 overflow-y-auto px-4 lg:px-8 py-6 space-y-7 custom-scrollbar">
+            {/* VIEW 1: Explore / Home */}
+            {currentView === "explore" && (
+              <div className="space-y-7">
+                {activeFilter && (
+                  <div className="flex items-center justify-between bg-blue-600/10 border border-blue-500/30 px-4 py-2.5 rounded-2xl">
+                    <span className="text-xs font-semibold text-blue-300">
+                      Showing tracks for:{" "}
+                      <strong className="text-white font-bold">{activeFilter}</strong>
+                    </span>
+                    <button
+                      onClick={() => {
+                        setSelectedLanguage("All");
+                        fetchAllTracks();
+                      }}
+                      className="flex items-center gap-1 text-xs text-gray-400 hover:text-white transition-colors cursor-pointer"
+                    >
+                      <X size={14} />
+                      <span>Clear filter</span>
+                    </button>
+                  </div>
+                )}
 
-              {/* Dynamic Top Artists with Pagination */}
-              <TopArtists
-                onSelectArtist={(artist) => {
-                  setSelectedArtist(artist);
-                  setCurrentView("artist-profile");
-                }}
-                onSeeAllArtists={() => handleNavigateView("artists")}
-              />
+                <HeroBanner featuredTrack={tracks[0]} allTracks={tracks} />
 
-              {/* Dynamic Top Charts with Pagination */}
-              <div className="w-full">
+                {/* 1. Quick Picks 3x2 Grid */}
+                <QuickPicks tracks={tracks.slice(0, 6)} />
+
+                {/* 2. Explore Albums Horizontal Shelf (6 cards) */}
+                <ExploreAlbums
+                  onSelectAlbum={(album) =>
+                    handleNavigateView("album-detail", { album })
+                  }
+                  onSeeAllAlbums={() => handleNavigateView("albums")}
+                />
+
+                {/* 3. Full-Width Top Charts with Language Chips beside heading */}
                 <TopCharts
                   tracks={tracks}
                   activeFilter={activeFilter}
-                  onClearFilter={fetchAllTracks}
+                  onClearFilter={() => {
+                    setSelectedLanguage("All");
+                    fetchAllTracks();
+                  }}
                   onAddToPlaylist={(track) => setPlaylistTrackToAdd(track)}
                   onLoadMoreSongs={handleLoadMoreSongs}
                   loadingMoreSongs={loadingMoreSongs}
                   hasMoreSongs={hasMoreSongs}
+                  languageTabs={languageTabs}
+                  selectedLanguage={selectedLanguage}
+                  onSelectLanguage={(lang) => {
+                    setSelectedLanguage(lang);
+                    if (lang === "All") {
+                      fetchAllTracks();
+                    } else {
+                      handleFilterMusic(`${lang} hits`);
+                    }
+                  }}
+                />
+
+                {/* 4. Dynamic Top Artists */}
+                <TopArtists
+                  onSelectArtist={(artist) => {
+                    setSelectedArtist(artist);
+                    setCurrentView("artist-profile");
+                  }}
+                  onSeeAllArtists={() => handleNavigateView("artists")}
                 />
               </div>
-            </div>
-          )}
+            )}
 
           {/* Secondary Views (Lazy-Loaded) */}
           <Suspense fallback={<ViewLoader />}>
@@ -522,6 +560,15 @@ export default function App() {
               />
             )}
 
+            {/* VIEW 6B: Single Album Detail from Explore */}
+            {currentView === "album-detail" && selectedAlbum && (
+              <AlbumsView
+                initialAlbum={selectedAlbum}
+                onBack={() => handleNavigateView("explore")}
+                onOpenAddToPlaylist={(track) => setPlaylistTrackToAdd(track)}
+              />
+            )}
+
             {/* VIEW 7: Recently Played History */}
             {currentView === "recent" && <RecentView />}
 
@@ -551,64 +598,15 @@ export default function App() {
               />
             )}
           </Suspense>
-        </main>
+          </main>
+        </div>
       </div>
 
-      {/* COLUMN 3: Right Persistent Now Playing Dock */}
-      <RightPlayer
+      {/* Persistent Bottom Player Bar */}
+      <BottomPlayer
         onSeek={handleSeek}
         onOpenFullScreen={() => setIsFullScreenOpen(true)}
       />
-
-      {/* Mobile / Tablet Compact Bottom Mini-Player (< xl) */}
-      {currentTrack && (
-        <div
-          onClick={() => setIsFullScreenOpen(true)}
-          className="xl:hidden fixed bottom-3 inset-x-3 z-30 bg-[#181a26]/95 backdrop-blur-xl border border-white/10 rounded-2xl px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-3 cursor-pointer"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <img
-              src={currentTrack.coverArt || "https://via.placeholder.com/100"}
-              alt={currentTrack.title}
-              className="w-10 h-10 rounded-xl object-cover shrink-0 bg-[#242738]"
-            />
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-white truncate">
-                {currentTrack.title}
-              </p>
-              <p className="text-[10px] text-gray-400 truncate">
-                {typeof currentTrack.artist === "object"
-                  ? currentTrack.artist?.username || currentTrack.artist?.name || "Artist"
-                  : currentTrack.artist || currentTrack.artistName || "Artist"}
-              </p>
-            </div>
-          </div>
-
-          <div
-            className="flex items-center gap-1.5 shrink-0"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={togglePlay}
-              aria-label={isPlaying ? "Pause" : "Play"}
-              className="w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shadow-md cursor-pointer"
-            >
-              {isPlaying ? (
-                <Pause size={15} fill="currentColor" />
-              ) : (
-                <Play size={15} fill="currentColor" className="ml-0.5" />
-              )}
-            </button>
-            <button
-              onClick={playNext}
-              aria-label="Next track"
-              className="p-2 rounded-full text-gray-300 hover:text-white hover:bg-white/5 cursor-pointer"
-            >
-              <SkipForward size={16} />
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Modals (Lazy-Loaded) */}
       <Suspense fallback={null}>

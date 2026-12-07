@@ -105,8 +105,10 @@ export default function TopArtists({ onSelectArtist, onSeeAllArtists }) {
                 {/* Real Artist Photo (Circular Portrait) */}
                 <div className="w-20 h-20 rounded-full overflow-hidden mb-3 shadow-lg bg-[#222538] border border-white/10 shrink-0">
                   <img
-                    src={artist.avatar}
+                    src={artist.thumbnail || artist.avatar}
                     alt={artist.name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                     onError={(e) => {
                       e.target.src =

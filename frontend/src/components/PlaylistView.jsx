@@ -168,8 +168,10 @@ export default function PlaylistView({ playlist: initialPlaylist, playlistId, pl
 
                     <div className="relative w-11 h-11 rounded-xl overflow-hidden shrink-0 bg-black/40 shadow-sm">
                       <img
-                        src={track.coverArt || "https://via.placeholder.com/100"}
+                        src={track.thumbnail || track.coverArt || "https://via.placeholder.com/100"}
                         alt={track.title}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                       />
                       <div

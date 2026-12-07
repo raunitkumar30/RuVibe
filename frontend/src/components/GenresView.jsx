@@ -325,11 +325,14 @@ export default function GenresView({ initialGenre, onOpenAddToPlaylist }) {
                       <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#242738] shrink-0">
                         <img
                           src={
+                            song.thumbnail ||
                             song.coverArt ||
                             selectedGenre.image ||
                             "https://via.placeholder.com/100"
                           }
                           alt={song.title}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover"
                         />
                       </div>

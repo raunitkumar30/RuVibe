@@ -26,6 +26,20 @@ function cleanHtml(str) {
     .replace(/&gt;/g, ">");
 }
 
+function formatImageSet(
+  rawUrl,
+  fallback = "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500&auto=format&fit=crop&q=80"
+) {
+  if (!rawUrl) {
+    return { thumbnail: fallback, coverArt: fallback };
+  }
+  const url = String(rawUrl);
+  return {
+    thumbnail: url.replace("50x50", "150x150"),
+    coverArt: url.replace("150x150", "500x500").replace("50x50", "500x500"),
+  };
+}
+
 // Decrypt JioSaavn encrypted_media_url using key strictly from .env
 function decryptJioSaavnUrl(encryptedUrl) {
   if (!encryptedUrl || !JIOSAAVN_DES_KEY) return null;
@@ -111,15 +125,14 @@ async function searchGlobalTracks(query, limit = 15, page = 1) {
             const fullAudioUrl = decryptJioSaavnUrl(item.encrypted_media_url);
             if (!fullAudioUrl) return null;
 
-            const coverArt = item.image
-              ? item.image.replace("150x150", "500x500").replace("50x50", "500x500")
-              : "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500&auto=format&fit=crop&q=80";
+            const { thumbnail, coverArt } = formatImageSet(item.image);
 
             return {
               _id: `global_${item.id}`,
               title: cleanHtml(item.song),
               artist: cleanHtml(item.primary_artists || item.singers || "Artist"),
               album: cleanHtml(item.album || "Single"),
+              thumbnail,
               coverArt,
               uri: fullAudioUrl,
               duration: Number(item.duration) || 210,
@@ -173,7 +186,7 @@ function matchesArtistName(trackArtist, targetArtist) {
   return words.length > 0 && words.every((w) => haystack.includes(w));
 }
 
-// 2B. Fetch tracks strictly belonging to a specific artist (JioSaavn + iTunes global fallback)
+// 2B. Fetch full-length tracks strictly belonging to a specific artist (JioSaavn Artist Page -> Search -> iTunes last resort)
 async function searchArtistTracks(artistName, limit = 30, page = 1) {
   if (!artistName || artistName.trim() === "") return [];
 
@@ -181,52 +194,118 @@ async function searchArtistTracks(artistName, limit = 30, page = 1) {
   let matched = [];
 
   if (JIOSAAVN_API_URL) {
+    // 1. Official JioSaavn Artist Page Details (returns full-length topSongs for that artist)
     try {
-      const response = await axios.get(JIOSAAVN_API_URL, {
+      const artistRes = await axios.get(JIOSAAVN_API_URL, {
         params: {
-          __call: "search.getResults",
+          __call: "search.getArtistResults",
           _format: "json",
           _marker: "0",
-          cc: "in",
-          includeMetaTags: "1",
           q: cleanArtist,
-          p: page,
-          n: Math.min(50, limit * 2),
+          n: 3,
         },
         timeout: 6000,
       });
 
-      const results = response.data?.results || [];
-      matched = results
-        .map((item) => {
-          const fullAudioUrl = decryptJioSaavnUrl(item.encrypted_media_url);
-          const artistStr = cleanHtml(item.primary_artists || item.singers || "");
-          if (!fullAudioUrl || !matchesArtistName(artistStr, cleanArtist)) return null;
+      const candidates = artistRes.data?.results || [];
+      const exactArtist =
+        candidates.find((a) => matchesArtistName(a.name, cleanArtist)) || candidates[0];
 
-          const coverArt = item.image
-            ? item.image.replace("150x150", "500x500").replace("50x50", "500x500")
-            : "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500&auto=format&fit=crop&q=80";
+      if (exactArtist?.id) {
+        const pageRes = await axios.get(JIOSAAVN_API_URL, {
+          params: {
+            __call: "artist.getArtistPageDetails",
+            _format: "json",
+            _marker: "0",
+            artistId: exactArtist.id,
+            n_song: limit,
+            page: Math.max(0, page - 1),
+          },
+          timeout: 6000,
+        });
 
-          return {
-            _id: `global_${item.id}`,
-            title: cleanHtml(item.song),
-            artist: artistStr,
-            album: cleanHtml(item.album || "Single"),
-            coverArt,
-            uri: fullAudioUrl,
-            duration: Number(item.duration) || 210,
-            genre: (item.language || "Music").toUpperCase(),
-            isExternal: true,
-          };
-        })
-        .filter(Boolean);
+        const rawSongs =
+          pageRes.data?.topSongs?.songs ||
+          (Array.isArray(pageRes.data?.topSongs) ? pageRes.data.topSongs : []);
+
+        matched = rawSongs
+          .map((item) => {
+            const fullAudioUrl = decryptJioSaavnUrl(item.encrypted_media_url);
+            if (!fullAudioUrl) return null;
+
+            const artistStr = cleanHtml(
+              item.primary_artists || item.singers || exactArtist.name || cleanArtist
+            );
+            const { thumbnail, coverArt } = formatImageSet(item.image);
+
+            return {
+              _id: `global_${item.id}`,
+              title: cleanHtml(item.song || item.title),
+              artist: artistStr,
+              album: cleanHtml(item.album || "Single"),
+              thumbnail,
+              coverArt,
+              uri: fullAudioUrl,
+              duration: Number(item.duration) || 210,
+              genre: (item.language || "Music").toUpperCase(),
+              isExternal: true,
+            };
+          })
+          .filter(Boolean);
+      }
     } catch (error) {
-      console.error("JioSaavn artist tracks error:", error.message);
+      console.error("JioSaavn artist page tracks error:", error.message);
+    }
+
+    // 2. Fallback to JioSaavn song search filtered by artist name if artist page had < 5 tracks
+    if (matched.length < 5) {
+      try {
+        const response = await axios.get(JIOSAAVN_API_URL, {
+          params: {
+            __call: "search.getResults",
+            _format: "json",
+            _marker: "0",
+            includeMetaTags: "1",
+            q: cleanArtist,
+            p: page,
+            n: Math.min(50, limit * 2),
+          },
+          timeout: 6000,
+        });
+
+        const results = response.data?.results || [];
+        const searched = results
+          .map((item) => {
+            const fullAudioUrl = decryptJioSaavnUrl(item.encrypted_media_url);
+            const artistStr = cleanHtml(item.primary_artists || item.singers || "");
+            if (!fullAudioUrl || !matchesArtistName(artistStr, cleanArtist)) return null;
+
+            const { thumbnail, coverArt } = formatImageSet(item.image);
+
+            return {
+              _id: `global_${item.id}`,
+              title: cleanHtml(item.song),
+              artist: artistStr,
+              album: cleanHtml(item.album || "Single"),
+              thumbnail,
+              coverArt,
+              uri: fullAudioUrl,
+              duration: Number(item.duration) || 210,
+              genre: (item.language || "Music").toUpperCase(),
+              isExternal: true,
+            };
+          })
+          .filter(Boolean);
+
+        matched = [...matched, ...searched];
+      } catch (error) {
+        console.error("JioSaavn artist search fallback error:", error.message);
+      }
     }
   }
 
-  // Supplement with iTunes global catalog when JioSaavn has few matches (e.g. Western artists)
-  if (matched.length < 10 && ITUNES_API_URL) {
+  // 3. Last resort only when JioSaavn returned 0 full-length tracks (30s previews)
+  if (matched.length === 0 && ITUNES_API_URL) {
     try {
       const itunesRes = await axios.get(ITUNES_API_URL, {
         params: {
@@ -239,7 +318,7 @@ async function searchArtistTracks(artistName, limit = 30, page = 1) {
         timeout: 5000,
       });
 
-      const itunesTracks = (itunesRes.data?.results || [])
+      matched = (itunesRes.data?.results || [])
         .filter((item) => item.previewUrl && matchesArtistName(item.artistName, cleanArtist))
         .map((item) => ({
           _id: `global_${item.trackId}`,
@@ -254,8 +333,6 @@ async function searchArtistTracks(artistName, limit = 30, page = 1) {
           genre: item.primaryGenreName || "Music",
           isExternal: true,
         }));
-
-      matched = [...matched, ...itunesTracks];
     } catch {
       // Ignore iTunes fallback errors
     }
@@ -291,9 +368,7 @@ async function fetchLiveTopCharts(limit = 15, page = 1) {
               const fullAudioUrl = decryptJioSaavnUrl(s.encrypted_media_url);
               if (!fullAudioUrl) return null;
 
-              const coverArt = s.image
-                ? s.image.replace("150x150", "500x500").replace("50x50", "500x500")
-                : "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500&auto=format&fit=crop&q=80";
+              const { thumbnail, coverArt } = formatImageSet(s.image);
 
               const playsCount = Math.max(25, Math.floor(98 - idx * 1.4));
 
@@ -302,6 +377,7 @@ async function fetchLiveTopCharts(limit = 15, page = 1) {
                 title: cleanHtml(s.song || s.title || "Top Hit"),
                 artist: cleanHtml(s.primary_artists || s.singers || s.artist || "Artist"),
                 album: cleanHtml(s.album || "Top Charts"),
+                thumbnail,
                 coverArt,
                 uri: fullAudioUrl,
                 duration: Number(s.duration) || 215,
@@ -349,15 +425,18 @@ function isMusicArtistRole(role, name = "", requireExplicitMusicRole = false) {
 }
 
 function mapSearchedArtist(item, fallbackGenre = "Verified Artist") {
+  const { thumbnail, coverArt } = formatImageSet(
+    item.image,
+    "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&auto=format&fit=crop&q=80"
+  );
   return {
     id: item.id || `artist_${item.name}`,
     name: cleanHtml(item.name),
     genre: cleanHtml(item.role || fallbackGenre),
     plays: "Verified Artist",
     monthlyListeners: item.follower_count ? item.follower_count.toLocaleString() : null,
-    avatar: item.image
-      ? item.image.replace("150x150", "500x500").replace("50x50", "500x500")
-      : "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&auto=format&fit=crop&q=80",
+    thumbnail,
+    avatar: coverArt,
   };
 }
 
@@ -416,20 +495,25 @@ async function fetchTopArtists(page = 1, limit = 12, query = "") {
         if (Array.isArray(artists) && artists.length > 0) {
           cachedTopArtists = artists
             .filter((item) => isMusicArtistRole(item.role, item.name))
-            .map((item) => ({
-              id: item.artistid || `artist_${item.name}`,
-              name: cleanHtml(item.name),
-              genre: "Top Verified Artist",
-              plays: item.follower_count
-                ? `${(item.follower_count / 1000000).toFixed(1)}M Followers`
-                : "Top Artist",
-              monthlyListeners: item.follower_count
-                ? item.follower_count.toLocaleString()
-                : "15,000,000",
-              avatar: item.image
-                ? item.image.replace("150x150", "500x500").replace("50x50", "500x500")
-                : "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&auto=format&fit=crop&q=80",
-            }));
+            .map((item) => {
+              const { thumbnail, coverArt } = formatImageSet(
+                item.image,
+                "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&auto=format&fit=crop&q=80"
+              );
+              return {
+                id: item.artistid || `artist_${item.name}`,
+                name: cleanHtml(item.name),
+                genre: "Top Verified Artist",
+                plays: item.follower_count
+                  ? `${(item.follower_count / 1000000).toFixed(1)}M Followers`
+                  : "Top Artist",
+                monthlyListeners: item.follower_count
+                  ? item.follower_count.toLocaleString()
+                  : "15,000,000",
+                thumbnail,
+                avatar: coverArt,
+              };
+            });
           lastArtistCacheTime = now;
         }
       }
@@ -523,9 +607,7 @@ async function fetchTopAlbums(page = 1, limit = 18, query = "") {
     const results = searchRes.data?.results || [];
     const formatted = results
       .map((item) => {
-        const coverArt = item.image
-          ? item.image.replace("150x150", "500x500").replace("50x50", "500x500")
-          : "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500&auto=format&fit=crop&q=80";
+        const { thumbnail, coverArt } = formatImageSet(item.image);
 
         return {
           _id: `album_${item.albumid || item.id}`,
@@ -534,6 +616,7 @@ async function fetchTopAlbums(page = 1, limit = 18, query = "") {
           artist: {
             username: cleanHtml(item.primary_artists || item.music || "Top Artists"),
           },
+          thumbnail,
           coverArt,
           year: item.year || "2026",
           language: (item.language || "Music").toUpperCase(),

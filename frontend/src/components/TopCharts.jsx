@@ -22,6 +22,9 @@ export default function TopCharts({
   onLoadMoreSongs,
   loadingMoreSongs = false,
   hasMoreSongs = true,
+  languageTabs = [],
+  selectedLanguage = "All",
+  onSelectLanguage,
 }) {
   const {
     currentTrack,
@@ -75,32 +78,56 @@ export default function TopCharts({
 
   return (
     <div className="select-none">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h2 className="text-base font-bold text-white tracking-wide">
-            {activeFilter ? `Tracks by "${activeFilter}"` : "Top Charts"}
-          </h2>
-          <p className="text-xs text-gray-400 mt-0.5">
-            {activeFilter
-              ? "All matching tracks available to stream in full"
-              : "The most played songs right now"}
-          </p>
+      {/* Header + Browse by Language Chips */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
+          <div>
+            <h2 className="text-base font-bold text-white tracking-wide">
+              {activeFilter ? `Tracks by "${activeFilter}"` : "Top Charts"}
+            </h2>
+            <p className="text-xs text-gray-400 mt-0.5">
+              {activeFilter
+                ? "All matching tracks available to stream in full"
+                : "The most played songs right now"}
+            </p>
+          </div>
+
+          {languageTabs.length > 0 && onSelectLanguage && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+              {languageTabs.map((lang) => {
+                const isActive = selectedLanguage === lang;
+                return (
+                  <button
+                    key={lang}
+                    onClick={() => onSelectLanguage(lang)}
+                    className={`px-3.5 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer shrink-0 ${
+                      isActive
+                        ? "bg-blue-600 text-white border-blue-500 shadow-sm shadow-blue-600/25"
+                        : "bg-[#181a24] text-gray-300 hover:text-white border-white/10 hover:border-white/25"
+                    }`}
+                  >
+                    {lang}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
-        <span className="text-xs text-gray-400 font-medium font-mono">
+
+        <span className="text-xs text-gray-400 font-medium font-mono shrink-0">
           {chartTracks.length} tracks loaded
         </span>
       </div>
 
       {/* Track List Table */}
-      <div className="space-y-1.5 relative">
+      <div className="divide-y divide-white/5 relative">
         {chartTracks.length === 0 ? (
           // Shimmering Skeleton Rows during initial load
-          <div className="space-y-2">
+          <div className="divide-y divide-white/5">
             {[...Array(7)].map((_, i) => (
               <div
                 key={i}
-                className="flex items-center justify-between p-2.5 px-4 rounded-2xl bg-[#181a24]/50 border border-white/5 animate-pulse"
+                className="flex items-center justify-between py-2 px-3 animate-pulse"
               >
                 <div className="flex items-center gap-4 flex-1">
                   <div className="w-5 h-4 bg-white/10 rounded" />
@@ -134,10 +161,10 @@ export default function TopCharts({
               <div
                 key={track._id || index}
                 onClick={() => handleRowClick(track)}
-                className={`group flex items-center justify-between p-2.5 px-4 rounded-2xl cursor-pointer transition-all duration-200 relative ${
+                className={`group flex items-center justify-between py-2 px-3 rounded-xl cursor-pointer transition-colors duration-150 relative ${
                   isThisTrackCurrent
-                    ? "bg-blue-600/15 border border-blue-500/30 shadow-md shadow-blue-500/10"
-                    : "bg-[#181a24]/60 hover:bg-[#1f2130] border border-white/5"
+                    ? "bg-blue-600/15"
+                    : "hover:bg-white/5"
                 }`}
               >
                 {/* Left Column: Rank / Play & Artwork & Title */}
@@ -162,8 +189,10 @@ export default function TopCharts({
 
                   <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-[#242738] shrink-0 border border-white/10 shadow-sm">
                     <img
-                      src={track.coverArt || "https://via.placeholder.com/150"}
+                      src={track.thumbnail || track.coverArt || "https://via.placeholder.com/150"}
                       alt={track.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       onError={(e) => {
                         e.target.src =

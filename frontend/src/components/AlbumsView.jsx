@@ -15,7 +15,7 @@ import { usePlayerStore } from "../store/usePlayerStore";
 import { useFavoritesStore } from "../store/useFavoritesStore";
 import TrackActionMenu from "./TrackActionMenu";
 
-export default function AlbumsView({ onOpenAddToPlaylist }) {
+export default function AlbumsView({ initialAlbum, onBack, onOpenAddToPlaylist }) {
   const [albums, setAlbums] = useState([]);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -23,7 +23,7 @@ export default function AlbumsView({ onOpenAddToPlaylist }) {
   const [hasMore, setHasMore] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const [selectedAlbum, setSelectedAlbum] = useState(null);
+  const [selectedAlbum, setSelectedAlbum] = useState(initialAlbum || null);
   const [albumLoading, setAlbumLoading] = useState(false);
 
   const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore();
@@ -125,6 +125,14 @@ export default function AlbumsView({ onOpenAddToPlaylist }) {
     }
   };
 
+  useEffect(() => {
+    if (initialAlbum) {
+      handleSelectAlbum(initialAlbum);
+    } else {
+      setSelectedAlbum(null);
+    }
+  }, [initialAlbum]);
+
   const getArtistName = (artist) => {
     if (!artist) return "Artist";
     if (typeof artist === "object") return artist.username || artist.name || "Artist";
@@ -155,11 +163,14 @@ export default function AlbumsView({ onOpenAddToPlaylist }) {
       <div className="space-y-7 animate-fadeIn select-none">
         {/* Back Button */}
         <button
-          onClick={() => setSelectedAlbum(null)}
+          onClick={() => {
+            if (onBack) onBack();
+            else setSelectedAlbum(null);
+          }}
           className="flex items-center gap-2 text-xs font-semibold text-gray-400 hover:text-white transition-colors cursor-pointer bg-white/5 hover:bg-white/10 px-4 py-2 rounded-full w-fit"
         >
           <ArrowLeft size={16} />
-          <span>Back to All Albums</span>
+          <span>{onBack ? "Back" : "Back to All Albums"}</span>
         </button>
 
         {/* Album Header Banner */}
