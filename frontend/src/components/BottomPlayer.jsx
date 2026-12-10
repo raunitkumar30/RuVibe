@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   Play,
   Pause,
@@ -21,9 +21,41 @@ import {
   Disc,
 } from "lucide-react";
 import api from "../api/axios";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/usePlayerStore";
 import { useFavoritesStore } from "../store/useFavoritesStore";
 import { useToastStore } from "../store/useToastStore";
+
+function formatTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "0:00";
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+}
+
+function PlayerProgress({ track, onSeek }) {
+  const currentTime = usePlayerStore((state) => state.currentTime);
+  const duration = usePlayerStore((state) => state.duration) || track.duration || 0;
+  if (track.isRadio) return <span className="text-xs text-gray-400">Live</span>;
+
+  return (
+    <div className="w-full flex items-center gap-2.5 text-[10px] font-mono text-gray-400">
+      <span className="w-8 text-right">{formatTime(currentTime)}</span>
+      <input
+        type="range"
+        aria-label="Playback position"
+        min={0}
+        max={duration || 1}
+        step={0.1}
+        value={Math.min(currentTime, duration)}
+        disabled={!duration}
+        onChange={(event) => onSeek(Number(event.target.value))}
+        className="min-w-0 flex-1 h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-blue-500"
+      />
+      <span className="w-8">{formatTime(duration)}</span>
+    </div>
+  );
+}
 
 export default function BottomPlayer({ onSeek, onOpenFullScreen }) {
   const {
@@ -36,8 +68,6 @@ export default function BottomPlayer({ onSeek, onOpenFullScreen }) {
     isRepeat,
     toggleShuffle,
     toggleRepeat,
-    currentTime,
-    duration,
     volume,
     isMuted,
     setVolume,
@@ -54,7 +84,33 @@ export default function BottomPlayer({ onSeek, onOpenFullScreen }) {
     removeFromQueueByIndex,
     clearUpcomingQueue,
     recentlyPlayed,
-  } = usePlayerStore();
+  } = usePlayerStore(useShallow((state) => ({
+    currentTrack: state.currentTrack,
+    isPlaying: state.isPlaying,
+    togglePlay: state.togglePlay,
+    playNext: state.playNext,
+    playPrevious: state.playPrevious,
+    isShuffle: state.isShuffle,
+    isRepeat: state.isRepeat,
+    toggleShuffle: state.toggleShuffle,
+    toggleRepeat: state.toggleRepeat,
+    volume: state.volume,
+    isMuted: state.isMuted,
+    setVolume: state.setVolume,
+    toggleMute: state.toggleMute,
+    playbackRate: state.playbackRate,
+    setPlaybackRate: state.setPlaybackRate,
+    sleepTimer: state.sleepTimer,
+    sleepTimerRemaining: state.sleepTimerRemaining,
+    setSleepTimer: state.setSleepTimer,
+    cancelSleepTimer: state.cancelSleepTimer,
+    queue: state.queue,
+    currentIndex: state.currentIndex,
+    playTrack: state.playTrack,
+    removeFromQueueByIndex: state.removeFromQueueByIndex,
+    clearUpcomingQueue: state.clearUpcomingQueue,
+    recentlyPlayed: state.recentlyPlayed,
+  })));
 
   const { toggleLike, isLiked } = useFavoritesStore();
   const { showToast } = useToastStore();
@@ -119,16 +175,7 @@ export default function BottomPlayer({ onSeek, onOpenFullScreen }) {
     };
   }, [showLyrics, track?.title, artistName]);
 
-  const formatTime = (seconds) => {
-    if (!seconds || isNaN(seconds)) return "0:00";
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
-  };
-
-  const currentDuration = duration || track?.duration || 1;
-  const progressPercent = (currentTime / currentDuration) * 100;
-  const upcomingTracks = queue && queue.length > 0 ? queue.slice(currentIndex + 1) : [];
+  const upcomingTracks = showQueue ? queue.slice(currentIndex + 1) : [];
   const trackIsLiked = track?._id ? isLiked(track._id) : false;
 
   const VolumeIcon =
@@ -155,7 +202,7 @@ export default function BottomPlayer({ onSeek, onOpenFullScreen }) {
 
   if (!track) {
     return (
-      <footer className="h-20 bg-[#12131d]/95 backdrop-blur-xl border-t border-white/5 px-4 lg:px-8 flex items-center justify-between text-xs text-gray-500 shrink-0 select-none z-30">
+      <footer className="h-14 sm:h-20 bg-[#12131d] border-t border-white/5 px-4 lg:px-8 flex items-center justify-between text-xs text-gray-500 shrink-0 select-none z-30">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center">
             <Disc size={18} className="text-gray-400" />
@@ -170,10 +217,10 @@ export default function BottomPlayer({ onSeek, onOpenFullScreen }) {
   }
 
   return (
-    <footer className="relative bg-[#12131d]/95 backdrop-blur-2xl border-t border-white/10 px-4 lg:px-8 py-2.5 shrink-0 select-none z-30">
+    <footer className="relative bg-[#12131d] border-t border-white/10 px-4 lg:px-8 py-2.5 shrink-0 select-none z-30">
       {/* Slide-up Queue Drawer */}
       {showQueue && (
-        <div className="absolute bottom-full right-4 mb-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] h-96 bg-[#161824]/98 backdrop-blur-2xl border border-white/10 rounded-3xl p-5 shadow-2xl flex flex-col z-40 animate-fadeIn">
+        <div className="absolute bottom-full right-4 mb-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] h-[min(24rem,calc(100dvh-6rem))] bg-[#161824] border border-white/10 rounded-3xl p-5 shadow-2xl flex flex-col z-40 animate-fadeIn">
           <div className="flex items-center justify-between mb-3 pb-3 border-b border-white/5">
             <div className="flex items-center gap-2">
               <ListMusic size={16} className="text-blue-500" />
@@ -252,7 +299,7 @@ export default function BottomPlayer({ onSeek, onOpenFullScreen }) {
 
       {/* Slide-up Lyrics Drawer */}
       {showLyrics && (
-        <div className="absolute bottom-full right-4 mb-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] h-96 bg-[#161824]/98 backdrop-blur-2xl border border-white/10 rounded-3xl p-5 shadow-2xl flex flex-col z-40 animate-fadeIn">
+        <div className="absolute bottom-full right-4 mb-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] h-[min(24rem,calc(100dvh-6rem))] bg-[#161824] border border-white/10 rounded-3xl p-5 shadow-2xl flex flex-col z-40 animate-fadeIn">
           <div className="flex items-center justify-between mb-3 pb-3 border-b border-white/5">
             <div className="flex items-center gap-2 min-w-0">
               <Music size={16} className="text-blue-500 shrink-0" />
@@ -283,16 +330,16 @@ export default function BottomPlayer({ onSeek, onOpenFullScreen }) {
       )}
 
       {/* Main Bottom Bar Grid */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-2 sm:gap-4">
         {/* LEFT: Track Cover, Title, Artist & Like */}
         <div
           onClick={onOpenFullScreen}
-          className="flex items-center gap-3 min-w-0 flex-1 md:flex-none md:w-64 lg:w-72 cursor-pointer group"
+          className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 md:flex-none md:w-[24%] lg:w-[25%] cursor-pointer group"
         >
           <img
             src={track.thumbnail || track.coverArt || "https://via.placeholder.com/150"}
             alt={track.title}
-            className="w-12 h-12 rounded-xl object-cover shrink-0 border border-white/10 shadow-md bg-[#242738]"
+            className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl object-cover shrink-0 border border-white/10 shadow-md bg-[#242738]"
           />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-white truncate group-hover:text-blue-400 transition-colors">
@@ -317,8 +364,8 @@ export default function BottomPlayer({ onSeek, onOpenFullScreen }) {
         </div>
 
         {/* CENTER: Playback Controls + Scrubber (Desktop / Tablet) */}
-        <div className="hidden md:flex flex-col items-center flex-1 max-w-xl gap-1.5">
-          <div className="flex items-center gap-5">
+        <div className="hidden md:flex flex-col items-center min-w-0 flex-1 max-w-xl gap-1.5">
+          <div className="flex items-center gap-3 lg:gap-5">
             <button
               onClick={toggleShuffle}
               className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
@@ -368,28 +415,14 @@ export default function BottomPlayer({ onSeek, onOpenFullScreen }) {
             </button>
           </div>
 
-          <div className="w-full flex items-center gap-2.5 text-[10px] font-mono text-gray-400">
-            <span className="w-8 text-right">{formatTime(currentTime)}</span>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={isNaN(progressPercent) ? 0 : progressPercent}
-              onChange={(e) => {
-                const newTime = (Number(e.target.value) / 100) * currentDuration;
-                if (onSeek) onSeek(newTime);
-              }}
-              className="flex-1 h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-blue-500"
-            />
-            <span className="w-8">{formatTime(currentDuration)}</span>
-          </div>
+          <PlayerProgress track={track} onSeek={onSeek} />
         </div>
 
         {/* MOBILE CONTROLS (< md) */}
         <div className="flex md:hidden items-center gap-1.5 shrink-0">
           <button
             onClick={togglePlay}
-            className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-md cursor-pointer"
+            className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-md cursor-pointer"
             aria-label={isPlaying ? "Pause" : "Play"}
           >
             {isPlaying ? (
@@ -400,7 +433,7 @@ export default function BottomPlayer({ onSeek, onOpenFullScreen }) {
           </button>
           <button
             onClick={playNext}
-            className="p-2 text-gray-300 hover:text-white cursor-pointer"
+            className="p-3 text-gray-300 hover:text-white cursor-pointer"
             aria-label="Next track"
           >
             <SkipForward size={16} />
@@ -408,7 +441,7 @@ export default function BottomPlayer({ onSeek, onOpenFullScreen }) {
         </div>
 
         {/* RIGHT: Lyrics, Queue, Speed, Sleep Timer, Volume, Fullscreen */}
-        <div className="hidden md:flex items-center justify-end gap-2 lg:w-72 shrink-0">
+        <div className="hidden md:flex items-center justify-end gap-1.5 lg:gap-2 shrink-0">
           <button
             onClick={() => {
               setShowLyrics((prev) => !prev);
@@ -515,7 +548,7 @@ export default function BottomPlayer({ onSeek, onOpenFullScreen }) {
           </div>
 
           {/* Volume */}
-          <div className="flex items-center gap-2 w-24">
+          <div className="flex items-center gap-2 w-20 xl:w-24">
             <button
               onClick={toggleMute}
               className="text-gray-400 hover:text-white cursor-pointer"

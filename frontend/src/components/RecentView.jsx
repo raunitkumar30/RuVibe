@@ -1,4 +1,3 @@
-import React from "react";
 import {
   Clock,
   Play,
@@ -8,6 +7,7 @@ import {
   MoreHorizontal,
   Music,
 } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/usePlayerStore";
 import { useFavoritesStore } from "../store/useFavoritesStore";
 
@@ -19,7 +19,7 @@ export default function RecentView({ onOpenAddToPlaylist }) {
     isPlaying,
     playTrack,
     togglePlay,
-  } = usePlayerStore();
+  } = usePlayerStore(useShallow((state) => ({ recentlyPlayed: state.recentlyPlayed, clearRecent: state.clearRecent, currentTrack: state.currentTrack, isPlaying: state.isPlaying, playTrack: state.playTrack, togglePlay: state.togglePlay })));
   const { toggleLike, isLiked } = useFavoritesStore();
 
   const formatDuration = (seconds) => {
@@ -143,6 +143,8 @@ export default function RecentView({ onOpenAddToPlaylist }) {
                   <div className="col-span-7 flex items-center gap-3 min-w-0 pr-2">
                     <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#242738] shrink-0">
                       <img
+                        loading="lazy"
+                        decoding="async"
                         src={song.coverArt || "https://via.placeholder.com/100"}
                         alt={song.title}
                         className="w-full h-full object-cover"

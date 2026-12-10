@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { X, Upload, Music, Tag, FileAudio, Loader2, Image as ImageIcon } from "lucide-react";
 import api from "../api/axios";
 
@@ -95,8 +95,8 @@ export default function UploadModal({ isOpen, onClose, onUploadSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 select-none">
-      <div className="relative w-full max-w-md bg-[#161822] border border-white/10 rounded-3xl p-7 shadow-2xl">
+    <div className="fixed inset-0 z-50 modal-overlay bg-black/70 flex items-center justify-center p-4 select-none">
+      <div className="relative w-full max-w-md max-h-full overflow-y-auto overscroll-contain bg-[#161822] border border-white/10 rounded-3xl p-4 sm:p-7 shadow-2xl">
         {/* Close Button */}
         <button
           onClick={onClose}
@@ -140,7 +140,7 @@ export default function UploadModal({ isOpen, onClose, onUploadSuccess }) {
                 placeholder="e.g. Starboy, Midnight City"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full bg-[#1e202e] text-sm text-white placeholder-gray-500 pl-10 pr-4 py-3 rounded-xl border border-white/5 focus:outline-none focus:border-blue-500 transition-colors"
+                className="w-full bg-[#1e202e] text-base sm:text-sm text-white placeholder-gray-500 pl-10 pr-4 py-3 rounded-xl border border-white/5 focus:outline-none focus:border-blue-500 transition-colors"
                 required
               />
             </div>
@@ -159,7 +159,7 @@ export default function UploadModal({ isOpen, onClose, onUploadSuccess }) {
               <select
                 value={genre}
                 onChange={(e) => setGenre(e.target.value)}
-                className="w-full bg-[#1e202e] text-sm text-white pl-10 pr-4 py-3 rounded-xl border border-white/5 focus:outline-none focus:border-blue-500 transition-colors cursor-pointer"
+                className="w-full bg-[#1e202e] text-base sm:text-sm text-white pl-10 pr-4 py-3 rounded-xl border border-white/5 focus:outline-none focus:border-blue-500 transition-colors cursor-pointer"
               >
                 <option value="Pop">Pop</option>
                 <option value="Hip Hop">Hip Hop</option>

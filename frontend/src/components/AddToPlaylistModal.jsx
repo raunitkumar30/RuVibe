@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { X, Plus, Check, ListMusic, Loader2 } from "lucide-react";
 import api from "../api/axios";
 import { useToastStore } from "../store/useToastStore";
@@ -98,8 +98,8 @@ export default function AddToPlaylistModal({ isOpen, onClose, track, onRequireAu
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 select-none animate-fadeIn">
-      <div className="relative w-full max-w-sm bg-[#161822] border border-white/10 rounded-3xl p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 modal-overlay bg-black/70 flex items-center justify-center p-4 select-none animate-fadeIn">
+      <div className="relative w-full max-w-sm max-h-full overflow-y-auto overscroll-contain bg-[#161822] border border-white/10 rounded-3xl p-6 shadow-2xl">
         {/* Close Button */}
         <button
           onClick={onClose}

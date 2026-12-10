@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Compass,
   LayoutGrid,
   Disc,
+  Mic,
   Mic2,
   Radio,
   Clock,
@@ -50,6 +51,7 @@ export default function Sidebar({
     { id: "genres", label: "Genres", icon: LayoutGrid },
     { id: "albums", label: "Albums", icon: Disc },
     { id: "artists", label: "Artists", icon: Mic2 },
+    { id: "podcast", label: "Podcast", icon: Mic, mobileOnly: true },
     { id: "radio", label: "Radio", icon: Radio },
   ];
 
@@ -115,12 +117,12 @@ export default function Sidebar({
       {isOpen && (
         <div
           onClick={onClose}
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 lg:hidden"
+          className="fixed inset-0 bg-black/60 z-45 lg:hidden"
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 lg:static w-60 h-dvh lg:h-full bg-[#14151f] flex flex-col justify-between p-5 border-r border-white/5 select-none overflow-y-auto shrink-0 transform transition-transform duration-300 ${
-          isOpen ? "translate-x-0" : "-translate-x-full"
+        className={`mobile-sidebar fixed inset-y-0 left-0 z-50 lg:static w-60 max-w-[85vw] lg:h-full bg-[#14151f] flex flex-col justify-between p-5 border-r border-white/5 select-none overflow-y-auto overscroll-contain shrink-0 transform transition-transform duration-300 ${
+          isOpen ? "translate-x-0" : "invisible -translate-x-full lg:visible"
         } lg:translate-x-0`}
       >
       <div>
@@ -169,7 +171,9 @@ export default function Sidebar({
                 <button
                   key={item.id}
                   onClick={() => handleSelect(item.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                  className={`${
+                    item.mobileOnly ? "md:hidden " : ""
+                  }w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                     isActive
                       ? "text-blue-500 bg-blue-500/10 font-semibold"
                       : "text-gray-400 hover:text-white hover:bg-white/5"
@@ -197,7 +201,9 @@ export default function Sidebar({
                 <button
                   key={item.id}
                   onClick={() => handleSelect(item.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                  className={`${
+                    item.mobileOnly ? "md:hidden " : ""
+                  }w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                     isActive
                       ? "text-blue-500 bg-blue-500/10 font-semibold"
                       : "text-gray-400 hover:text-white hover:bg-white/5"

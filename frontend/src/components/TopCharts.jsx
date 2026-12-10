@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Play,
   Pause,
@@ -10,6 +10,7 @@ import {
   Loader2,
   Plus,
 } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/usePlayerStore";
 import { useFavoritesStore } from "../store/useFavoritesStore";
 import { useToastStore } from "../store/useToastStore";
@@ -17,7 +18,7 @@ import { useToastStore } from "../store/useToastStore";
 export default function TopCharts({
   tracks,
   activeFilter,
-  onClearFilter,
+  catalogStatus,
   onAddToPlaylist,
   onLoadMoreSongs,
   loadingMoreSongs = false,
@@ -33,7 +34,7 @@ export default function TopCharts({
     togglePlay,
     addToQueue,
     playNextInQueue,
-  } = usePlayerStore();
+  } = usePlayerStore(useShallow((state) => ({ currentTrack: state.currentTrack, isPlaying: state.isPlaying, playTrack: state.playTrack, togglePlay: state.togglePlay, addToQueue: state.addToQueue, playNextInQueue: state.playNextInQueue })));
 
   const { toggleLike, isLiked } = useFavoritesStore();
   const { showToast } = useToastStore();
@@ -79,8 +80,8 @@ export default function TopCharts({
   return (
     <div className="select-none">
       {/* Header + Browse by Language Chips */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
+      <div className="flex flex-col @3xl:flex-row @3xl:items-center justify-between gap-3 mb-4">
+        <div className="flex min-w-0 flex-col @2xl:flex-row @2xl:items-center gap-3 @2xl:gap-5">
           <div>
             <h2 className="text-base font-bold text-white tracking-wide">
               {activeFilter ? `Tracks by "${activeFilter}"` : "Top Charts"}
@@ -93,7 +94,7 @@ export default function TopCharts({
           </div>
 
           {languageTabs.length > 0 && onSelectLanguage && (
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+            <div className="flex flex-wrap items-center gap-2">
               {languageTabs.map((lang) => {
                 const isActive = selectedLanguage === lang;
                 return (
@@ -121,7 +122,7 @@ export default function TopCharts({
 
       {/* Track List Table */}
       <div className="divide-y divide-white/5 relative">
-        {chartTracks.length === 0 ? (
+        {catalogStatus === "loading" ? (
           // Shimmering Skeleton Rows during initial load
           <div className="divide-y divide-white/5">
             {[...Array(7)].map((_, i) => (
@@ -144,6 +145,10 @@ export default function TopCharts({
               </div>
             ))}
           </div>
+        ) : chartTracks.length === 0 ? (
+          <p role="status" className="px-3 py-6 text-sm text-gray-400">
+            {catalogStatus === "error" ? "Could not load tracks. Try again in a moment." : "No tracks found."}
+          </p>
         ) : (
           chartTracks.map((track, index) => {
             const isThisTrackCurrent = currentTrack?._id === track._id;
@@ -161,14 +166,14 @@ export default function TopCharts({
               <div
                 key={track._id || index}
                 onClick={() => handleRowClick(track)}
-                className={`group flex items-center justify-between py-2 px-3 rounded-xl cursor-pointer transition-colors duration-150 relative ${
+                className={`group flex items-center justify-between py-2 px-1 sm:px-3 rounded-xl cursor-pointer transition-colors duration-150 relative ${
                   isThisTrackCurrent
                     ? "bg-blue-600/15"
                     : "hover:bg-white/5"
                 }`}
               >
                 {/* Left Column: Rank / Play & Artwork & Title */}
-                <div className="flex items-center gap-4 min-w-0 flex-1 pr-4">
+                <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1 pr-2 sm:pr-4">
                   <div className="w-6 text-center shrink-0">
                     {isThisTrackPlaying ? (
                       <div className="flex items-end justify-center gap-[2px] h-3.5">
@@ -189,6 +194,8 @@ export default function TopCharts({
 
                   <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-[#242738] shrink-0 border border-white/10 shadow-sm">
                     <img
+                      loading="lazy"
+                      decoding="async"
                       src={track.thumbnail || track.coverArt || "https://via.placeholder.com/150"}
                       alt={track.title}
                       loading="lazy"
@@ -231,14 +238,14 @@ export default function TopCharts({
                 </div>
 
                 {/* Center Column: Plays Count */}
-                <div className="hidden md:block w-36 text-right pr-6">
+                <div className="hidden @3xl:block w-36 text-right pr-6">
                   <span className="text-xs text-gray-400 font-mono font-medium">
                     {track.plays || "Trending"}
                   </span>
                 </div>
 
                 {/* Center Column: Duration */}
-                <div className="hidden sm:block w-16 text-right pr-4">
+                <div className="hidden @lg:block w-16 text-right pr-4">
                   <span className="text-xs text-gray-400 font-mono">
                     {track.duration
                       ? `${Math.floor(track.duration / 60)}:${String(

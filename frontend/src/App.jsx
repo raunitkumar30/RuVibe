@@ -1,5 +1,5 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { X, CheckCircle2, Heart, Info, Play, Pause, SkipForward, Loader2 } from "lucide-react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { X, CheckCircle2, Heart, Info, Loader2 } from "lucide-react";
 import api from "./api/axios";
 import { usePlayerStore } from "./store/usePlayerStore";
 import { useAuthStore } from "./store/useAuthStore";
@@ -14,6 +14,7 @@ import QuickPicks from "./components/QuickPicks";
 import TopArtists from "./components/TopArtists";
 import TopCharts from "./components/TopCharts";
 import ExploreAlbums from "./components/ExploreAlbums";
+import AudioPlayback from "./components/AudioPlayback";
 import BottomPlayer from "./components/BottomPlayer";
 
 // Secondary views & modals (code-split via React.lazy)
@@ -40,9 +41,29 @@ function ViewLoader() {
   );
 }
 
+function getInitialView() {
+  const hash = window.location.hash.replace("#", "").toLowerCase();
+  const validViews = [
+    "explore",
+    "albums",
+    "artists",
+    "radio",
+    "podcast",
+    "favorites",
+    "recent",
+    "genres",
+    "my-uploads",
+  ];
+
+  if (hash === "favourites") return "favorites";
+  return validViews.includes(hash) ? hash : "explore";
+}
+
 export default function App() {
   const audioRef = useRef(null);
-  const [currentView, setCurrentView] = useState("explore");
+  const mainRef = useRef(null);
+  const catalogRequestRef = useRef(null);
+  const [currentView, setCurrentView] = useState(getInitialView);
   const [selectedPlaylist, setSelectedPlaylist] = useState(null);
   const [selectedArtist, setSelectedArtist] = useState(null);
   const [selectedAlbum, setSelectedAlbum] = useState(null);
@@ -53,141 +74,115 @@ export default function App() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Songs Pagination State
+  const [catalogStatus, setCatalogStatus] = useState("loading");
   const [tracks, setTracks] = useState([]);
   const [songsPage, setSongsPage] = useState(1);
   const [loadingMoreSongs, setLoadingMoreSongs] = useState(false);
-  const [hasMoreSongs, setHasMoreSongs] = useState(true);
+  const [hasMoreSongs, setHasMoreSongs] = useState(false);
   const [activeFilter, setActiveFilter] = useState("");
   const [selectedLanguage, setSelectedLanguage] = useState("All");
   const languageTabs = ["All", "Hindi", "Punjabi", "English", "Tamil"];
 
-  const {
-    currentTrack,
-    isPlaying,
-    volume,
-    isMuted,
-    playbackRate,
-    sleepTimer,
-    sleepTimerRemaining,
-    cancelSleepTimer,
-    tickSleepTimer,
-    setCurrentTime,
-    setDuration,
-    togglePlay,
-    playNext,
-    playPrevious,
-    toggleMute,
-    setQueue,
-  } = usePlayerStore();
-
-  const { isAuthenticated, checkAuth } = useAuthStore();
-  const { fetchLikedSongs, toggleLike } = useFavoritesStore();
-  const { toast, showToast } = useToastStore();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const toast = useToastStore((state) => state.toast);
 
   // 1. Check existing session ONCE on mount & listen for auth-required events
   useEffect(() => {
-    checkAuth();
+    useAuthStore.getState().checkAuth();
     const handleOpenAuth = () => setIsAuthOpen(true);
     window.addEventListener("ruvibe:open-auth", handleOpenAuth);
     return () => window.removeEventListener("ruvibe:open-auth", handleOpenAuth);
   }, []);
 
-  // 2. Fetch Initial Songs (Page 1)
-  const fetchAllTracks = async () => {
-    setActiveFilter("");
-    setSongsPage(1);
+  const requestCatalog = useCallback(async (filter = "") => {
+    catalogRequestRef.current?.abort();
+    const request = new AbortController();
+    catalogRequestRef.current = request;
     try {
-      const response = await api.get("/music?page=1&limit=15");
-      if (response.data?.musics && response.data.musics.length > 0) {
-        setTracks(response.data.musics);
-        setQueue(response.data.musics);
-        setHasMoreSongs(response.data.hasMore ?? true);
-      }
+      const endpoint = filter ? "/music/search" : "/music";
+      const params = filter ? { q: filter } : { page: 1, limit: 15 };
+      const { data } = await api.get(endpoint, { params, signal: request.signal });
+      if (request.signal.aborted) return;
+      const songs = data.musics ?? [];
+      setTracks(songs);
+      setCatalogStatus("ready");
+      setSongsPage(1);
+      setHasMoreSongs(!filter && (data.hasMore ?? songs.length >= 15));
+      const player = usePlayerStore.getState();
+      if (!player.queue.length) player.setQueue(songs);
     } catch (err) {
-      console.error("Could not fetch tracks:", err);
+      if (!request.signal.aborted) {
+        setTracks([]);
+        setCatalogStatus("error");
+        console.error("Could not fetch tracks:", err);
+      }
+    } finally {
+      if (catalogRequestRef.current === request) catalogRequestRef.current = null;
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchAllTracks();
-  }, [isAuthenticated]);
+    requestCatalog();
+    return () => catalogRequestRef.current?.abort();
+  }, [requestCatalog]);
 
-  // Dynamic pagination: Load next batch of songs
+  const fetchAllTracks = (filter = "") => {
+    setCatalogStatus("loading");
+    setActiveFilter(filter);
+    setHasMoreSongs(false);
+    setLoadingMoreSongs(false);
+    requestCatalog(filter);
+  };
+
   const handleLoadMoreSongs = async () => {
-    if (loadingMoreSongs || !hasMoreSongs) return;
+    if (catalogRequestRef.current || !hasMoreSongs) return;
+    const request = new AbortController();
+    catalogRequestRef.current = request;
     setLoadingMoreSongs(true);
     const nextPage = songsPage + 1;
-
     try {
-      const response = await api.get(`/music?page=${nextPage}&limit=15`);
-      const newSongs = response.data?.musics || [];
-
-      if (newSongs.length > 0) {
-        setTracks((prev) => {
-          const existingIds = new Set(prev.map((t) => t._id));
-          const uniqueNew = newSongs.filter((t) => !existingIds.has(t._id));
-          const updated = [...prev, ...uniqueNew];
-          usePlayerStore.setState({ queue: updated });
-          return updated;
-        });
-        setSongsPage(nextPage);
-        setHasMoreSongs(response.data.hasMore ?? newSongs.length >= 15);
-      } else {
-        setHasMoreSongs(false);
-      }
+      const { data } = await api.get("/music", {
+        params: { page: nextPage, limit: 15 },
+        signal: request.signal,
+      });
+      if (request.signal.aborted) return;
+      const newSongs = data.musics ?? [];
+      const existingIds = new Set(tracks.map((track) => track._id));
+      const updated = [...tracks, ...newSongs.filter((track) => !existingIds.has(track._id))];
+      setTracks(updated);
+      setSongsPage(nextPage);
+      setHasMoreSongs(newSongs.length > 0 && (data.hasMore ?? newSongs.length >= 15));
+      const player = usePlayerStore.getState();
+      if (player.queue === tracks) player.setQueue(updated);
     } catch (err) {
-      console.error("Load more tracks error:", err);
+      if (!request.signal.aborted) console.error("Could not load more tracks:", err);
     } finally {
-      setLoadingMoreSongs(false);
+      if (catalogRequestRef.current === request) {
+        catalogRequestRef.current = null;
+        setLoadingMoreSongs(false);
+      }
     }
   };
 
-  // 3. Fetch user's liked songs whenever authenticated
   useEffect(() => {
-    if (isAuthenticated) {
-      fetchLikedSongs();
-    }
+    if (isAuthenticated) useFavoritesStore.getState().fetchLikedSongs();
   }, [isAuthenticated]);
 
-  // 4. Volume & Playback Rate Synchronization
   useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.volume = isMuted ? 0 : volume;
-      audioRef.current.playbackRate = playbackRate || 1.0;
-    }
-  }, [volume, isMuted, playbackRate]);
-
-  // 5. Sleep Timer Countdown Interval
-  useEffect(() => {
-    if (!isPlaying || sleepTimerRemaining === null) return;
-
-    if (sleepTimerRemaining <= 0) {
-      if (audioRef.current) {
-        audioRef.current.pause();
-      }
-      usePlayerStore.setState({ isPlaying: false });
-      cancelSleepTimer();
-      showToast("🌙 Sleep timer ended. Music paused. Goodnight!", "info");
-      return;
-    }
-
-    const interval = setInterval(() => {
-      tickSleepTimer();
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [isPlaying, sleepTimerRemaining, tickSleepTimer, cancelSleepTimer, showToast]);
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [currentView, selectedAlbum, selectedArtist, selectedPlaylist]);
 
   // 6. Global Spotify Desktop Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (
-        e.target.tagName === "INPUT" ||
-        e.target.tagName === "TEXTAREA" ||
-        e.target.isContentEditable
+        e.target?.closest?.("input, textarea, button, select, a[href]") ||
+        e.target?.isContentEditable
       ) {
         return;
       }
+
+      const { currentTrack, togglePlay, playNext, playPrevious, toggleMute } = usePlayerStore.getState();
 
       // Spacebar: Play / Pause
       if (e.code === "Space") {
@@ -212,7 +207,7 @@ export default function App() {
 
       // L Key: Like / Unlike current song
       if ((e.key === "l" || e.key === "L") && currentTrack) {
-        toggleLike(currentTrack);
+        useFavoritesStore.getState().toggleLike(currentTrack);
       }
 
       // F Key: Toggle Full Screen Ambient Mode
@@ -223,80 +218,24 @@ export default function App() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentTrack, togglePlay, playNext, playPrevious, toggleMute, toggleLike]);
+  }, []);
 
-  // 7. Filter by Artist Name or Keyword directly in Explore
-  const handleFilterMusic = async (filterKeyword) => {
+  const handleFilterMusic = (filterKeyword, language = "All") => {
     if (!filterKeyword) return;
-    setActiveFilter(filterKeyword);
-    setCurrentView("explore");
-    try {
-      const res = await api.get(
-        `/music/search?q=${encodeURIComponent(filterKeyword)}`
-      );
-      if (res.data?.musics) {
-        setTracks(res.data.musics);
-        setQueue(res.data.musics);
-      }
-    } catch (err) {
-      console.error("Filter search failed:", err);
-    }
+    if (currentView !== "explore") handleNavigateView("explore");
+    setSelectedLanguage(language);
+    fetchAllTracks(filterKeyword);
   };
 
-  // 8. Show ONLY Songs Uploaded by the Logged-in Artist (Dedicated View)
-  const handleShowMyUploads = () => {
-    setActiveFilter(null);
-    handleNavigateView("my-uploads");
-  };
+  const handleShowMyUploads = () => handleNavigateView("my-uploads");
 
-  // 9. Audio synchronization with HTML5 Audio element
-  useEffect(() => {
-    if (!audioRef.current) return;
-
-    if (currentTrack?.uri) {
-      if (audioRef.current.src !== currentTrack.uri) {
-        audioRef.current.src = currentTrack.uri;
-      }
-
-      if (isPlaying) {
-        audioRef.current.play().catch((err) => {
-          console.warn("Autoplay was prevented by browser:", err.message);
-        });
-      } else {
-        audioRef.current.pause();
-      }
+  const handleSeek = useCallback((time) => {
+    const audio = audioRef.current;
+    if (audio && Number.isFinite(audio.duration)) {
+      audio.currentTime = time;
+      usePlayerStore.getState().setCurrentTime(audio.currentTime);
     }
-  }, [currentTrack, isPlaying]);
-
-  const handleTimeUpdate = () => {
-    if (audioRef.current) {
-      setCurrentTime(audioRef.current.currentTime);
-    }
-  };
-
-  const handleLoadedMetadata = () => {
-    if (audioRef.current) {
-      setDuration(audioRef.current.duration);
-    }
-  };
-
-  const handleSeek = (newTime) => {
-    if (audioRef.current) {
-      audioRef.current.currentTime = newTime;
-      setCurrentTime(newTime);
-    }
-  };
-
-  const handleTrackEnded = () => {
-    if (sleepTimer === "end_of_track") {
-      if (audioRef.current) audioRef.current.pause();
-      usePlayerStore.setState({ isPlaying: false });
-      cancelSleepTimer();
-      showToast("🌙 Track finished. Sleep timer completed.", "info");
-      return;
-    }
-    playNext();
-  };
+  }, []);
 
   const activeCategory =
     currentView === "radio"
@@ -307,28 +246,8 @@ export default function App() {
 
   // ── Sync with Browser Back / Forward Buttons (HTML5 History API) ──
   useEffect(() => {
-    const hash = window.location.hash.replace("#", "").toLowerCase();
-    const validViews = [
-      "explore",
-      "albums",
-      "artists",
-      "radio",
-      "podcast",
-      "favorites",
-      "favourites",
-      "recent",
-      "genres",
-      "my-uploads",
-    ];
-
-    if (hash && validViews.includes(hash)) {
-      const normalized = hash === "favourites" ? "favorites" : hash;
-      setCurrentView(normalized);
-      window.history.replaceState({ view: normalized }, "", `#${normalized}`);
-    } else {
-      setCurrentView("explore");
-      window.history.replaceState({ view: "explore" }, "", "#explore");
-    }
+    const view = getInitialView();
+    window.history.replaceState({ view }, "", "#" + view);
 
     const handlePopState = (event) => {
       const targetView = event.state?.view || window.location.hash.replace("#", "") || "explore";
@@ -374,18 +293,12 @@ export default function App() {
   };
 
   return (
-    <div className="flex flex-col h-dvh w-screen bg-[#11121a] text-white overflow-hidden select-none relative">
-      {/* Hidden Native Audio Element */}
-      <audio
-        ref={audioRef}
-        onTimeUpdate={handleTimeUpdate}
-        onLoadedMetadata={handleLoadedMetadata}
-        onEnded={handleTrackEnded}
-      />
+    <div className="safe-area flex flex-col h-dvh w-full bg-[#11121a] text-white overflow-hidden select-none relative">
+      <AudioPlayback audioRef={audioRef} />
 
       {/* Floating Animated Toast Notification */}
       {toast && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-[#1c1e2b]/95 backdrop-blur-md text-white text-xs font-semibold px-5 py-3 rounded-full border border-white/10 shadow-2xl flex items-center gap-2.5 animate-bounce">
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 max-w-[calc(100%-2rem)] w-max z-50 bg-[#1c1e2b] text-white text-xs font-semibold px-5 py-3 rounded-full border border-white/10 shadow-2xl flex items-center gap-2.5">
           {toast.type === "heart" ? (
             <Heart size={16} className="text-red-500 fill-red-500" />
           ) : toast.type === "info" ? (
@@ -399,11 +312,13 @@ export default function App() {
 
       {/* Full-Screen Ambient / Karaoke Player Modal */}
       <Suspense fallback={null}>
-        <FullScreenPlayer
-          isOpen={isFullScreenOpen}
-          onClose={() => setIsFullScreenOpen(false)}
-          onSeek={handleSeek}
-        />
+        {isFullScreenOpen && (
+          <FullScreenPlayer
+            isOpen
+            onClose={() => setIsFullScreenOpen(false)}
+            onSeek={handleSeek}
+          />
+        )}
       </Suspense>
 
       {/* Top Shell: Sidebar + Center Dashboard */}
@@ -437,21 +352,17 @@ export default function App() {
               else handleNavigateView("explore");
             }}
             onFilterMusic={handleFilterMusic}
-            onSelectArtist={(artist) => {
-              const name = typeof artist === "object" ? artist.name : artist;
-              handleFilterMusic(name);
-            }}
             onShowMyUploads={handleShowMyUploads}
           />
 
           {/* Scrollable View Area below Navbar */}
-          <main className="flex-1 overflow-y-auto px-4 lg:px-8 py-6 space-y-7 custom-scrollbar">
+          <main ref={mainRef} className="@container flex-1 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-3 sm:px-5 xl:px-8 py-4 sm:py-6 space-y-7 custom-scrollbar">
             {/* VIEW 1: Explore / Home */}
             {currentView === "explore" && (
               <div className="space-y-7">
                 {activeFilter && (
-                  <div className="flex items-center justify-between bg-blue-600/10 border border-blue-500/30 px-4 py-2.5 rounded-2xl">
-                    <span className="text-xs font-semibold text-blue-300">
+                  <div className="flex items-center justify-between gap-3 bg-blue-600/10 border border-blue-500/30 px-4 py-2.5 rounded-2xl">
+                    <span className="min-w-0 wrap-anywhere text-xs font-semibold text-blue-300">
                       Showing tracks for:{" "}
                       <strong className="text-white font-bold">{activeFilter}</strong>
                     </span>
@@ -460,7 +371,7 @@ export default function App() {
                         setSelectedLanguage("All");
                         fetchAllTracks();
                       }}
-                      className="flex items-center gap-1 text-xs text-gray-400 hover:text-white transition-colors cursor-pointer"
+                      className="flex shrink-0 items-center gap-1 text-xs text-gray-400 hover:text-white transition-colors cursor-pointer"
                     >
                       <X size={14} />
                       <span>Clear filter</span>
@@ -484,11 +395,8 @@ export default function App() {
                 {/* 3. Full-Width Top Charts with Language Chips beside heading */}
                 <TopCharts
                   tracks={tracks}
+                  catalogStatus={catalogStatus}
                   activeFilter={activeFilter}
-                  onClearFilter={() => {
-                    setSelectedLanguage("All");
-                    fetchAllTracks();
-                  }}
                   onAddToPlaylist={(track) => setPlaylistTrackToAdd(track)}
                   onLoadMoreSongs={handleLoadMoreSongs}
                   loadingMoreSongs={loadingMoreSongs}
@@ -500,7 +408,7 @@ export default function App() {
                     if (lang === "All") {
                       fetchAllTracks();
                     } else {
-                      handleFilterMusic(`${lang} hits`);
+                      handleFilterMusic(`${lang} hits`, lang);
                     }
                   }}
                 />
@@ -508,8 +416,7 @@ export default function App() {
                 {/* 4. Dynamic Top Artists */}
                 <TopArtists
                   onSelectArtist={(artist) => {
-                    setSelectedArtist(artist);
-                    setCurrentView("artist-profile");
+                    handleNavigateView("artist-profile", { artist });
                   }}
                   onSeeAllArtists={() => handleNavigateView("artists")}
                 />
@@ -576,10 +483,7 @@ export default function App() {
             {currentView === "genres" && (
               <GenresView
                 onOpenAddToPlaylist={(track) => setPlaylistTrackToAdd(track)}
-                onSelectGenre={(genre) => {
-                  handleFilterMusic(genre);
-                  handleNavigateView("explore");
-                }}
+                onSelectGenre={handleFilterMusic}
               />
             )}
 
@@ -622,16 +526,18 @@ export default function App() {
           />
         )}
 
-        <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
+        {isAuthOpen && <AuthModal isOpen onClose={() => setIsAuthOpen(false)} />}
 
-        <UploadModal
-          isOpen={isUploadOpen}
-          onClose={() => setIsUploadOpen(false)}
-          onUploadSuccess={() => {
-            setIsUploadOpen(false);
-            fetchAllTracks();
-          }}
-        />
+        {isUploadOpen && (
+          <UploadModal
+            isOpen
+            onClose={() => setIsUploadOpen(false)}
+            onUploadSuccess={() => {
+              setIsUploadOpen(false);
+              fetchAllTracks();
+            }}
+          />
+        )}
       </Suspense>
     </div>
   );

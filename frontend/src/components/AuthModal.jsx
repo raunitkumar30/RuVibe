@@ -1,7 +1,9 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { X, Lock, Mail, User, Mic2, Headphones } from "lucide-react";
-import { GoogleLogin } from "@react-oauth/google";
+import { GoogleLogin, GoogleOAuthProvider } from "@react-oauth/google";
 import { useAuthStore } from "../store/useAuthStore";
+
+const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
 export default function AuthModal({ isOpen, onClose }) {
   const [isRegister, setIsRegister] = useState(false);
@@ -51,8 +53,8 @@ export default function AuthModal({ isOpen, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="relative w-full max-w-md bg-[#161822] border border-white/10 rounded-3xl p-7 shadow-2xl">
+    <div className="fixed inset-0 z-50 modal-overlay bg-black/70 flex items-center justify-center p-4">
+      <div className="relative w-full max-w-md max-h-full overflow-y-auto overscroll-contain bg-[#161822] border border-white/10 rounded-3xl p-4 sm:p-7 shadow-2xl">
         {/* Close Button */}
         <button
           onClick={onClose}
@@ -93,7 +95,7 @@ export default function AuthModal({ isOpen, onClose }) {
               placeholder={isRegister ? "Username" : "Username or Email"}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full bg-[#1e202e] text-sm text-white placeholder-gray-500 pl-10 pr-4 py-3 rounded-xl border border-white/5 focus:outline-none focus:border-blue-500 transition-colors"
+              className="w-full bg-[#1e202e] text-base sm:text-sm text-white placeholder-gray-500 pl-10 pr-4 py-3 rounded-xl border border-white/5 focus:outline-none focus:border-blue-500 transition-colors"
               required={isRegister}
             />
           </div>
@@ -110,7 +112,7 @@ export default function AuthModal({ isOpen, onClose }) {
                 placeholder="Email address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-[#1e202e] text-sm text-white placeholder-gray-500 pl-10 pr-4 py-3 rounded-xl border border-white/5 focus:outline-none focus:border-blue-500 transition-colors"
+                className="w-full bg-[#1e202e] text-base sm:text-sm text-white placeholder-gray-500 pl-10 pr-4 py-3 rounded-xl border border-white/5 focus:outline-none focus:border-blue-500 transition-colors"
                 required
               />
             </div>
@@ -127,7 +129,7 @@ export default function AuthModal({ isOpen, onClose }) {
               placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-[#1e202e] text-sm text-white placeholder-gray-500 pl-10 pr-4 py-3 rounded-xl border border-white/5 focus:outline-none focus:border-blue-500 transition-colors"
+              className="w-full bg-[#1e202e] text-base sm:text-sm text-white placeholder-gray-500 pl-10 pr-4 py-3 rounded-xl border border-white/5 focus:outline-none focus:border-blue-500 transition-colors"
               required
             />
           </div>
@@ -182,32 +184,35 @@ export default function AuthModal({ isOpen, onClose }) {
           </button>
         </form>
 
-        {/* Divider + Google OAuth Button */}
-        <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-white/10" />
-          <span className="text-[11px] uppercase tracking-wider text-gray-500">or</span>
-          <div className="h-px flex-1 bg-white/10" />
-        </div>
+        {googleClientId && (
+          <GoogleOAuthProvider clientId={googleClientId}>
+            <div className="my-5 flex items-center gap-3">
+              <div className="h-px flex-1 bg-white/10" />
+              <span className="text-[11px] uppercase tracking-wider text-gray-500">or</span>
+              <div className="h-px flex-1 bg-white/10" />
+            </div>
 
-        <div className="flex justify-center">
-          <GoogleLogin
-            onSuccess={async (credentialResponse) => {
-              setLocalError("");
-              setLoading(true);
-              const res = await googleLogin(credentialResponse.credential, role);
-              setLoading(false);
-              if (res.success) {
-                onClose();
-              } else {
-                setLocalError(res.message);
-              }
-            }}
-            onError={() => setLocalError("Google Sign-In was cancelled or failed")}
-            theme="filled_black"
-            shape="pill"
-            text={isRegister ? "signup_with" : "continue_with"}
-          />
-        </div>
+            <div className="flex justify-center">
+              <GoogleLogin
+                onSuccess={async (credentialResponse) => {
+                  setLocalError("");
+                  setLoading(true);
+                  const res = await googleLogin(credentialResponse.credential, role);
+                  setLoading(false);
+                  if (res.success) {
+                    onClose();
+                  } else {
+                    setLocalError(res.message);
+                  }
+                }}
+                onError={() => setLocalError("Google Sign-In was cancelled or failed")}
+                theme="filled_black"
+                shape="pill"
+                text={isRegister ? "signup_with" : "continue_with"}
+              />
+            </div>
+          </GoogleOAuthProvider>
+        )}
 
         {/* Toggle between Login and Register */}
         <div className="text-center mt-6 pt-4 border-t border-white/5 text-xs text-gray-400">

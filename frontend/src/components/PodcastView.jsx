@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
   Mic,
   Play,
@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import api from "../api/axios";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/usePlayerStore";
 import { useToastStore } from "../store/useToastStore";
 
@@ -34,7 +35,7 @@ export default function PodcastView() {
   const [loading, setLoading] = useState(false);
   const [savedEpisodes, setSavedEpisodes] = useState(new Set());
 
-  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore();
+  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore(useShallow((state) => ({ currentTrack: state.currentTrack, isPlaying: state.isPlaying, playTrack: state.playTrack, togglePlay: state.togglePlay })));
   const { showToast } = useToastStore();
 
   // Fetch real podcast episodes dynamically
@@ -192,6 +193,8 @@ export default function PodcastView() {
                 >
                   <div className="flex items-start gap-4">
                     <img
+                      loading="lazy"
+                      decoding="async"
                       src={ep.coverArt}
                       alt={ep.title}
                       className="w-16 h-16 rounded-2xl object-cover shrink-0 shadow-md bg-[#242738]"

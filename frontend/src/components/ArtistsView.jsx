@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Mic2,
   Play,
@@ -11,6 +11,7 @@ import {
   Plus,
 } from "lucide-react";
 import api from "../api/axios";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/usePlayerStore";
 import { useFavoritesStore } from "../store/useFavoritesStore";
 import TrackActionMenu from "./TrackActionMenu";
@@ -30,7 +31,7 @@ export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist
   const [hasMoreTracks, setHasMoreTracks] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore();
+  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore(useShallow((state) => ({ currentTrack: state.currentTrack, isPlaying: state.isPlaying, playTrack: state.playTrack, togglePlay: state.togglePlay })));
   const { toggleLike, isLiked } = useFavoritesStore();
 
   // Sync selected artist when initialArtist is passed
@@ -234,6 +235,8 @@ export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist
             {/* Large Artist Portrait */}
             <div className="w-40 h-40 sm:w-48 sm:h-48 rounded-full overflow-hidden shadow-2xl shrink-0 bg-[#242738] border-4 border-white/10">
               <img
+                loading="lazy"
+                decoding="async"
                 src={selectedArtist.avatar}
                 alt={selectedArtist.name}
                 className="w-full h-full object-cover"
@@ -337,6 +340,8 @@ export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist
 
                       <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-[#242738] shrink-0 border border-white/10">
                         <img
+                          loading="lazy"
+                          decoding="async"
                           src={song.thumbnail || song.coverArt}
                           alt={song.title}
                           loading="lazy"
@@ -460,7 +465,7 @@ export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist
 
       {loadingArtists && artistsList.length === 0 ? (
         // Shimmering 12-Card Artist Grid Skeleton
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-5">
+        <div className="grid grid-cols-2 @sm:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-6 gap-3 sm:gap-5">
           {[...Array(12)].map((_, i) => (
             <div
               key={i}
@@ -475,7 +480,7 @@ export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-5">
+          <div className="grid grid-cols-2 @sm:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-6 gap-3 sm:gap-5">
             {artistsList.map((artist) => (
               <div
                 key={artist.id || artist.name}
@@ -485,6 +490,8 @@ export default function ArtistsView({ initialArtist, onBack, onOpenAddToPlaylist
                 {/* Real Circular Portrait */}
                 <div className="relative w-28 h-28 rounded-full overflow-hidden mb-3 shadow-lg bg-[#222538] border border-white/10">
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={artist.thumbnail || artist.avatar}
                     alt={artist.name}
                     loading="lazy"

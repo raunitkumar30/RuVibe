@@ -101,20 +101,15 @@ async function getAllMusics(req, res) {
     const limit = Math.max(1, parseInt(req.query.limit) || 15);
     const skip = (page - 1) * limit;
 
-    let chartSongs = [];
-    try {
-      chartSongs = await fetchLiveTopCharts(limit, page);
-    } catch (err) {
-      console.warn("Live chart fetch error fallback:", err.message);
-    }
-
-    let localMusics = [];
-    if (page === 1) {
-      localMusics = await musicModel
-        .find({ isUploaded: true })
-        .limit(10)
-        .populate("artist", "username email");
-    }
+    const [chartSongs, localMusics] = await Promise.all([
+      fetchLiveTopCharts(limit, page).catch((err) => {
+        console.warn("Live chart fetch error fallback:", err.message);
+        return [];
+      }),
+      page === 1
+        ? musicModel.find({ isUploaded: true }).limit(10).populate("artist", "username email")
+        : [],
+    ]);
 
     // Verified chart songs come first; uploaded tracks follow afterwards
     const combined = chartSongs.length > 0 ? [...chartSongs, ...localMusics] : localMusics;
@@ -174,35 +169,32 @@ async function getAllAlbums(req, res) {
     const limit = Math.max(1, parseInt(req.query.limit) || 18);
     const query = req.query.q || "";
 
-    // 1. Fetch official studio albums first
-    const dynamicResult = await fetchTopAlbums(page, limit, query);
+    const [dynamicResult, localResults] = await Promise.all([
+      fetchTopAlbums(page, limit, query),
+      page === 1 && !query
+        ? albumModel
+            .find()
+            .limit(6)
+            .select("title artist musics")
+            .populate("artist", "username email")
+            .exec()
+            .catch((err) => {
+              console.warn("Local albums query fallback:", err.message);
+              return [];
+            })
+        : [],
+    ]);
     const dynamicAlbums = dynamicResult?.albums || [];
-
-    // 2. Fetch locally created albums on page 1 only
-    let localAlbums = [];
-    if (page === 1 && !query) {
-      try {
-        const found = await albumModel
-          .find()
-          .limit(6)
-          .select("title artist musics")
-          .populate("artist", "username email");
-
-        localAlbums = (found || [])
-          .filter((a) => a.musics && a.musics.length > 0)
-          .map((a) => ({
-            _id: a._id,
-            title: a.title,
-            artist: a.artist || { username: "Artist" },
-            coverArt:
-              "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500&auto=format&fit=crop&q=80",
-            year: "2026",
-            language: "LOCAL",
-          }));
-      } catch (err) {
-        console.warn("Local albums query fallback:", err.message);
-      }
-    }
+    const localAlbums = localResults
+      .filter((album) => album.musics?.length > 0)
+      .map((album) => ({
+        _id: album._id,
+        title: album.title,
+        artist: album.artist || { username: "Artist" },
+        coverArt: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500&auto=format&fit=crop&q=80",
+        year: "2026",
+        language: "LOCAL",
+      }));
 
     // 3. Official studio albums stay at the top; local albums follow
     const combined = dynamicAlbums.length > 0 ? [...dynamicAlbums, ...localAlbums] : localAlbums;
@@ -369,8 +361,9 @@ async function searchMusic(req, res) {
 // 8. Search Podcasts
 async function searchPodcasts(req, res) {
   const { q } = req.query;
+  const limit = Math.min(20, Math.max(1, parseInt(req.query.limit, 10) || 20));
   try {
-    const episodes = await fetchPodcastsFromApi(q || "trending podcast", 20);
+    const episodes = await fetchPodcastsFromApi(q || "trending podcast", limit);
     return res.status(200).json({ episodes });
   } catch (error) {
     return res.status(500).json({ message: "Failed to fetch podcasts" });
@@ -380,8 +373,9 @@ async function searchPodcasts(req, res) {
 // 9. Get Live Radio Stations
 async function getRadioStations(req, res) {
   const { q } = req.query;
+  const limit = Math.min(15, Math.max(1, parseInt(req.query.limit, 10) || 15));
   try {
-    const stations = await fetchRadioStationsFromApi(q || "hits", 15);
+    const stations = await fetchRadioStationsFromApi(q || "hits", limit);
     return res.status(200).json({ stations });
   } catch (error) {
     return res.status(500).json({ message: "Failed to fetch radio stations" });

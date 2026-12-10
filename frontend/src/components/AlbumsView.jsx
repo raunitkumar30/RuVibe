@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Disc,
   Play,
@@ -11,6 +11,7 @@ import {
   Plus,
 } from "lucide-react";
 import api from "../api/axios";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/usePlayerStore";
 import { useFavoritesStore } from "../store/useFavoritesStore";
 import TrackActionMenu from "./TrackActionMenu";
@@ -26,7 +27,7 @@ export default function AlbumsView({ initialAlbum, onBack, onOpenAddToPlaylist }
   const [selectedAlbum, setSelectedAlbum] = useState(initialAlbum || null);
   const [albumLoading, setAlbumLoading] = useState(false);
 
-  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore();
+  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore(useShallow((state) => ({ currentTrack: state.currentTrack, isPlaying: state.isPlaying, playTrack: state.playTrack, togglePlay: state.togglePlay })));
   const { toggleLike, isLiked } = useFavoritesStore();
 
   // 1. Initial Page 1 Albums Load
@@ -177,6 +178,8 @@ export default function AlbumsView({ initialAlbum, onBack, onOpenAddToPlaylist }
         <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6 bg-gradient-to-b from-blue-900/30 to-[#181a26] p-7 rounded-3xl border border-white/5">
           <div className="w-48 h-48 sm:w-56 sm:h-56 rounded-2xl overflow-hidden shadow-2xl shrink-0 bg-[#242738] border border-white/10">
             <img
+              loading="lazy"
+              decoding="async"
               src={selectedAlbum.coverArt}
               alt={selectedAlbum.title}
               className="w-full h-full object-cover"
@@ -374,7 +377,7 @@ export default function AlbumsView({ initialAlbum, onBack, onOpenAddToPlaylist }
 
       {loading && albums.length === 0 ? (
         // Shimmering 12-Card Album Grid Skeleton
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-5">
+        <div className="grid grid-cols-2 @sm:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-6 gap-3 sm:gap-5">
           {[...Array(12)].map((_, i) => (
             <div
               key={i}
@@ -396,7 +399,7 @@ export default function AlbumsView({ initialAlbum, onBack, onOpenAddToPlaylist }
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-5">
+          <div className="grid grid-cols-2 @sm:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-6 gap-3 sm:gap-5">
             {albums.map((album) => (
               <div
                 key={album._id || album.albumid}
@@ -406,6 +409,8 @@ export default function AlbumsView({ initialAlbum, onBack, onOpenAddToPlaylist }
                 {/* Album Cover */}
                 <div className="relative aspect-square w-full rounded-xl overflow-hidden mb-3 shadow-lg bg-[#222538] border border-white/10">
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={album.coverArt}
                     alt={album.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"

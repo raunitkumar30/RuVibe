@@ -1,9 +1,9 @@
-import React from "react";
 import { Play, Pause } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/usePlayerStore";
 
 export default function QuickPicks({ tracks = [] }) {
-  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore();
+  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore(useShallow((state) => ({ currentTrack: state.currentTrack, isPlaying: state.isPlaying, playTrack: state.playTrack, togglePlay: state.togglePlay })));
 
   const picks = tracks.slice(0, 6);
   if (picks.length === 0) return null;
@@ -14,7 +14,7 @@ export default function QuickPicks({ tracks = [] }) {
         Quick picks
       </h2>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 @lg:grid-cols-2 @3xl:grid-cols-3 gap-3">
         {picks.map((track, idx) => {
           const isCurrent = currentTrack?._id === track._id;
           const isThisPlaying = isCurrent && isPlaying;
@@ -38,6 +38,8 @@ export default function QuickPicks({ tracks = [] }) {
             >
               <div className="flex items-center gap-3 min-w-0">
                 <img
+                  loading="lazy"
+                  decoding="async"
                   src={track.thumbnail || track.coverArt || "https://via.placeholder.com/150"}
                   alt={track.title}
                   loading="lazy"

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   UploadCloud,
   Play,
@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import api from "../api/axios";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/usePlayerStore";
 import { useFavoritesStore } from "../store/useFavoritesStore";
 import { useToastStore } from "../store/useToastStore";
@@ -28,7 +29,7 @@ export default function MyUploadsView({ onBack, onOpenUpload, onAddToPlaylist })
   const [savingEdit, setSavingEdit] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
 
-  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore();
+  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore(useShallow((state) => ({ currentTrack: state.currentTrack, isPlaying: state.isPlaying, playTrack: state.playTrack, togglePlay: state.togglePlay })));
   const { toggleLike, isLiked } = useFavoritesStore();
   const { showToast } = useToastStore();
 
@@ -244,6 +245,8 @@ export default function MyUploadsView({ onBack, onOpenUpload, onAddToPlaylist })
                   {/* Column 2: Track Art & Title */}
                   <div className="col-span-6 md:col-span-5 flex items-center gap-3.5 min-w-0 pr-2">
                     <img
+                      loading="lazy"
+                      decoding="async"
                       src={track.coverArt || "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&auto=format&fit=crop&q=80"}
                       alt={track.title}
                       className="w-11 h-11 rounded-xl object-cover shrink-0 shadow-md bg-[#242738]"

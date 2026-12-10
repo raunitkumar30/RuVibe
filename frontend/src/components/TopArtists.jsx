@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import api from "../api/axios";
 
@@ -83,7 +83,7 @@ export default function TopArtists({ onSelectArtist, onSeeAllArtists }) {
       </div>
 
       {/* Grid of Artist Cards or Skeletons */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3.5">
+      <div className="grid grid-cols-2 @sm:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-6 gap-3.5">
         {loading && artists.length === 0
           ? [...Array(6)].map((_, i) => (
               <div
@@ -105,6 +105,8 @@ export default function TopArtists({ onSelectArtist, onSeeAllArtists }) {
                 {/* Real Artist Photo (Circular Portrait) */}
                 <div className="w-20 h-20 rounded-full overflow-hidden mb-3 shadow-lg bg-[#222538] border border-white/10 shrink-0">
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={artist.thumbnail || artist.avatar}
                     alt={artist.name}
                     loading="lazy"

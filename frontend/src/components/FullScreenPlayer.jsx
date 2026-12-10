@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ChevronDown,
   Minimize2,
@@ -117,10 +117,10 @@ export default function FullScreenPlayer({ isOpen, onClose, onSeek }) {
   const trackIsLiked = isLiked ? isLiked(track._id) : false;
 
   return (
-    <div className="fixed inset-0 z-[60] bg-[#0d0e15] overflow-hidden select-none flex flex-col justify-between animate-fadeIn">
+    <div className="safe-area fixed inset-0 z-[60] bg-[#0d0e15] overflow-y-auto overscroll-contain select-none flex flex-col justify-between animate-fadeIn">
       {/* 1. Dynamic Colored Ambient Backdrop */}
       <div
-        className="absolute inset-0 bg-cover bg-center blur-3xl opacity-35 scale-125 pointer-events-none transition-all duration-1000"
+        className="absolute inset-0 bg-cover bg-center opacity-15 pointer-events-none"
         style={{
           backgroundImage: `url(${track.coverArt || "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=800&auto=format&fit=crop&q=80"})`,
         }}
@@ -144,7 +144,7 @@ export default function FullScreenPlayer({ isOpen, onClose, onSeek }) {
 
         <button
           onClick={onClose}
-          className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all border border-white/10 cursor-pointer backdrop-blur-md"
+          className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all border border-white/10 cursor-pointer "
           title="Exit Full Screen (Esc)"
         >
           <Minimize2 size={14} />
@@ -155,10 +155,10 @@ export default function FullScreenPlayer({ isOpen, onClose, onSeek }) {
 
       {/* 3. Center Main Stage: Dynamic Artwork + Info (or Lyrics when toggled) */}
       <main
-        className={`relative z-10 flex-1 px-6 lg:px-16 min-h-0 overflow-y-auto lg:overflow-hidden py-2 ${
+        className={`relative z-10 flex-1 px-4 sm:px-6 lg:px-16 min-h-24 overflow-y-auto py-2 ${
           showLyrics
             ? "grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center"
-            : "flex flex-col items-center justify-evenly sm:justify-center"
+            : "flex flex-col items-center justify-center-safe"
         }`}
       >
         {/* Artwork & Track Info (hidden on mobile while viewing lyrics, visible on desktop) */}
@@ -169,7 +169,7 @@ export default function FullScreenPlayer({ isOpen, onClose, onSeek }) {
               : "flex flex-col items-center text-left justify-center w-full"
           }`}
         >
-          <div className="relative w-[min(82vw,42dvh)] h-[min(82vw,42dvh)] sm:w-[340px] sm:h-[340px] lg:w-[380px] lg:h-[380px] rounded-3xl overflow-hidden shadow-2xl shadow-black border border-white/15 mb-4 sm:mb-6 group shrink-0">
+          <div className="relative w-[min(82vw,42dvh,380px)] aspect-square rounded-3xl overflow-hidden shadow-2xl shadow-black border border-white/15 mb-4 sm:mb-6 group shrink-0">
             <img
               src={track.coverArt || "https://via.placeholder.com/600"}
               alt={track.title}
@@ -202,7 +202,7 @@ export default function FullScreenPlayer({ isOpen, onClose, onSeek }) {
 
         {/* Karaoke Live Lyrics Display (only when user clicks Lyrics) */}
         {showLyrics && (
-          <div className="lg:col-span-7 h-full max-h-[450px] overflow-y-auto rounded-3xl bg-black/30 backdrop-blur-md p-6 lg:p-8 border border-white/10 scrollbar-thin scrollbar-thumb-white/20 animate-fadeIn">
+          <div className="lg:col-span-7 h-full max-h-[450px] overflow-y-auto rounded-3xl bg-black/30  p-6 lg:p-8 border border-white/10 scrollbar-thin scrollbar-thumb-white/20 animate-fadeIn">
             <div className="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
               <span className="text-xs font-bold uppercase tracking-widest text-blue-400">
                 Lyrics • {track.title}
@@ -245,7 +245,7 @@ export default function FullScreenPlayer({ isOpen, onClose, onSeek }) {
         {/* Buttons Row */}
         <div className="max-w-[min(88vw,380px)] sm:max-w-4xl mx-auto flex items-center justify-between">
           {/* Left: Volume Slider (hidden on phone so playback controls align edge-to-edge) */}
-          <div className="hidden sm:flex items-center gap-3 w-44">
+          <div className="hidden md:flex items-center gap-3 w-32 lg:w-44">
             <button
               onClick={toggleMute}
               className="text-white/70 hover:text-white cursor-pointer"
@@ -263,7 +263,7 @@ export default function FullScreenPlayer({ isOpen, onClose, onSeek }) {
           </div>
 
           {/* Center: Playback Buttons */}
-          <div className="w-full sm:w-auto flex items-center justify-between sm:justify-center sm:gap-6">
+          <div className="w-full sm:w-auto flex items-center justify-between sm:justify-center sm:gap-4 lg:gap-6">
             <button
               onClick={toggleShuffle}
               className={`p-1.5 sm:p-2 rounded-xl transition-all cursor-pointer ${
@@ -273,7 +273,7 @@ export default function FullScreenPlayer({ isOpen, onClose, onSeek }) {
               <Shuffle size={18} />
             </button>
 
-            <div className="flex items-center gap-5 sm:gap-6">
+            <div className="flex items-center gap-2 sm:gap-5">
               <button
                 onClick={playPrevious}
                 className="text-white/85 hover:text-white transition-transform active:scale-90 cursor-pointer"
@@ -329,7 +329,7 @@ export default function FullScreenPlayer({ isOpen, onClose, onSeek }) {
 
           <button
             onClick={() => setShowLyrics((prev) => !prev)}
-            className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold transition-all border cursor-pointer backdrop-blur-md ${
+            className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold transition-all border cursor-pointer  ${
               showLyrics
                 ? "bg-blue-600/30 border-blue-500/50 text-blue-300"
                 : "bg-white/10 hover:bg-white/20 border-white/10 text-white"

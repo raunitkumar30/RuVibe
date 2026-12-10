@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   LayoutGrid,
   Play,
@@ -16,6 +16,7 @@ import {
   Plus,
 } from "lucide-react";
 import api from "../api/axios";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/usePlayerStore";
 import { useFavoritesStore } from "../store/useFavoritesStore";
 import { useToastStore } from "../store/useToastStore";
@@ -38,7 +39,7 @@ export default function GenresView({ initialGenre, onOpenAddToPlaylist }) {
     togglePlay,
     addToQueue,
     playNextInQueue,
-  } = usePlayerStore();
+  } = usePlayerStore(useShallow((state) => ({ currentTrack: state.currentTrack, isPlaying: state.isPlaying, playTrack: state.playTrack, togglePlay: state.togglePlay, addToQueue: state.addToQueue, playNextInQueue: state.playNextInQueue })));
   const { toggleLike, isLiked } = useFavoritesStore();
   const { showToast } = useToastStore();
 
@@ -250,6 +251,8 @@ export default function GenresView({ initialGenre, onOpenAddToPlaylist }) {
           <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6 text-center sm:text-left z-10">
             <div className="w-32 h-32 rounded-2xl overflow-hidden shadow-2xl shadow-black/80 border border-white/20 shrink-0">
               <img
+                loading="lazy"
+                decoding="async"
                 src={selectedGenre.image}
                 alt={selectedGenre.name}
                 className="w-full h-full object-cover"
@@ -324,6 +327,8 @@ export default function GenresView({ initialGenre, onOpenAddToPlaylist }) {
                     <div className="col-span-7 flex items-center gap-3 min-w-0 pr-2">
                       <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#242738] shrink-0">
                         <img
+                          loading="lazy"
+                          decoding="async"
                           src={
                             song.thumbnail ||
                             song.coverArt ||
@@ -501,7 +506,7 @@ export default function GenresView({ initialGenre, onOpenAddToPlaylist }) {
       </div>
 
       {/* Grid of Spotify Category Tiles */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 @lg:grid-cols-3 @3xl:grid-cols-4 gap-3 sm:gap-4">
         {filteredGenres.map((genre) => (
           <div
             key={genre.name}
@@ -516,6 +521,8 @@ export default function GenresView({ initialGenre, onOpenAddToPlaylist }) {
             {/* Corner Tilted Artwork (Classic Spotify browse tile style) */}
             <div className="absolute -bottom-2 -right-3 w-24 h-24 rounded-2xl overflow-hidden shadow-2xl rotate-[25deg] group-hover:rotate-[20deg] group-hover:scale-110 transition-all duration-300">
               <img
+                loading="lazy"
+                decoding="async"
                 src={genre.image}
                 alt={genre.name}
                 className="w-full h-full object-cover"

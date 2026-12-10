@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MoreHorizontal, FastForward, ListPlus, FolderPlus } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/usePlayerStore";
 import { useToastStore } from "../store/useToastStore";
 
@@ -10,7 +11,7 @@ export default function TrackActionMenu({ track, onAddToPlaylist }) {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef(null);
 
-  const { addToQueue, playNextInQueue } = usePlayerStore();
+  const { addToQueue, playNextInQueue } = usePlayerStore(useShallow((state) => ({ addToQueue: state.addToQueue, playNextInQueue: state.playNextInQueue })));
   const { showToast } = useToastStore();
 
   useEffect(() => {

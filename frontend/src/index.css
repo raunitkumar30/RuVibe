@@ -48,26 +48,43 @@
   }
 }
 
-/* Equalizer Bars Animation */
-@keyframes eqBar1 {
-  0%, 100% { height: 4px; }
-  50% { height: 14px; }
-}
-@keyframes eqBar2 {
-  0%, 100% { height: 12px; }
-  50% { height: 5px; }
-}
-@keyframes eqBar3 {
-  0%, 100% { height: 6px; }
-  50% { height: 15px; }
+.safe-area {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
-.animate-eq-1 {
-  animation: eqBar1 0.8s ease-in-out infinite;
+.modal-overlay {
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-right: max(1rem, env(safe-area-inset-right));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  padding-left: max(1rem, env(safe-area-inset-left));
 }
-.animate-eq-2 {
-  animation: eqBar2 0.7s ease-in-out infinite;
+
+@media (width < 64rem) {
+  .mobile-sidebar {
+    padding-top: max(1.25rem, env(safe-area-inset-top));
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    padding-left: max(1.25rem, env(safe-area-inset-left));
+  }
 }
-.animate-eq-3 {
-  animation: eqBar3 0.9s ease-in-out infinite;
+
+@keyframes equalizer {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+
+.animate-eq-1, .animate-eq-2, .animate-eq-3 {
+  height: 100%;
+  transform-origin: bottom;
+  animation: equalizer 0.8s ease-in-out infinite;
+}
+
+.animate-eq-2 { animation-duration: 0.7s; animation-delay: -0.35s; }
+.animate-eq-3 { animation-duration: 0.9s; animation-delay: -0.15s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,11 +1,11 @@
-import React from "react";
 import { Heart, Play, Pause } from "lucide-react";
 import { useFavoritesStore } from "../store/useFavoritesStore";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/usePlayerStore";
 
 export default function FavoritesView() {
   const { likedSongs, toggleLike } = useFavoritesStore();
-  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore();
+  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore(useShallow((state) => ({ currentTrack: state.currentTrack, isPlaying: state.isPlaying, playTrack: state.playTrack, togglePlay: state.togglePlay })));
 
   const handlePlaySong = (song) => {
     if (currentTrack?._id === song._id) {
@@ -86,6 +86,8 @@ export default function FavoritesView() {
 
                     <div className="relative w-11 h-11 rounded-xl overflow-hidden shrink-0 bg-black/40 shadow-sm">
                       <img
+                        loading="lazy"
+                        decoding="async"
                         src={track.coverArt || "https://via.placeholder.com/100"}
                         alt={track.title}
                         className="w-full h-full object-cover"

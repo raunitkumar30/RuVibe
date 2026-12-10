@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
   Radio,
   Play,
@@ -9,6 +9,7 @@ import {
   Headphones,
 } from "lucide-react";
 import api from "../api/axios";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/usePlayerStore";
 
 export default function RadioView() {
@@ -16,7 +17,7 @@ export default function RadioView() {
   const [loading, setLoading] = useState(false);
   const [searchTag, setSearchTag] = useState("bollywood");
 
-  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore();
+  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore(useShallow((state) => ({ currentTrack: state.currentTrack, isPlaying: state.isPlaying, playTrack: state.playTrack, togglePlay: state.togglePlay })));
 
   const curatedTags = [
     { label: "Bollywood", query: "bollywood" },
@@ -113,7 +114,7 @@ export default function RadioView() {
           No live stations found. Try selecting another genre above.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 gap-4">
           {stations.map((st) => {
             const isTunedIn = currentTrack?._id === st._id && isPlaying;
 
@@ -130,6 +131,8 @@ export default function RadioView() {
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-12 h-12 rounded-2xl bg-[#242738] overflow-hidden shrink-0 flex items-center justify-center border border-white/10">
                     <img
+                      loading="lazy"
+                      decoding="async"
                       src={st.coverArt}
                       alt={st.title}
                       className="w-full h-full object-cover"

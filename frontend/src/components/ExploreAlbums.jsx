@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Disc } from "lucide-react";
 import api from "../api/axios";
 
@@ -49,7 +49,7 @@ export default function ExploreAlbums({ onSeeAllAlbums, onSelectAlbum }) {
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3.5">
+        <div className="grid grid-cols-2 @sm:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-6 gap-3.5">
           {[...Array(6)].map((_, i) => (
             <div
               key={i}
@@ -63,7 +63,7 @@ export default function ExploreAlbums({ onSeeAllAlbums, onSelectAlbum }) {
           <span>No albums available right now.</span>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3.5">
+        <div className="grid grid-cols-2 @sm:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-6 gap-3.5">
           {albums.map((album) => {
             const artistLabel =
               typeof album.artist === "object"
@@ -80,6 +80,8 @@ export default function ExploreAlbums({ onSeeAllAlbums, onSelectAlbum }) {
               >
                 <div className="aspect-square rounded-xl overflow-hidden bg-[#242738] mb-2.5">
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={album.coverArt || album.thumbnail}
                     alt={album.title}
                     loading="lazy"

@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ListMusic, Play, Pause, Heart, Loader2, ArrowLeft, Trash2 } from "lucide-react";
 import api from "../api/axios";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/usePlayerStore";
 import { useFavoritesStore } from "../store/useFavoritesStore";
 import { useToastStore } from "../store/useToastStore";
@@ -12,7 +13,7 @@ export default function PlaylistView({ playlist: initialPlaylist, playlistId, pl
 
   const activeId = playlistId || initialPlaylist?._id;
 
-  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore();
+  const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore(useShallow((state) => ({ currentTrack: state.currentTrack, isPlaying: state.isPlaying, playTrack: state.playTrack, togglePlay: state.togglePlay })));
   const { toggleLike, isLiked } = useFavoritesStore();
   const { showToast } = useToastStore();
 
@@ -168,6 +169,8 @@ export default function PlaylistView({ playlist: initialPlaylist, playlistId, pl
 
                     <div className="relative w-11 h-11 rounded-xl overflow-hidden shrink-0 bg-black/40 shadow-sm">
                       <img
+                        loading="lazy"
+                        decoding="async"
                         src={track.thumbnail || track.coverArt || "https://via.placeholder.com/100"}
                         alt={track.title}
                         loading="lazy"

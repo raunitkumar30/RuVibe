@@ -22,6 +22,7 @@ export const usePlayerStore = create((set, get) => ({
   // State
   currentTrack: getSavedCurrentTrack(), // Restores actual last song on refresh
   isPlaying: false,                    // Always paused on refresh
+  restartCount: 0,
   currentTime: 0,                      // Current timestamp in seconds
   duration: 0,                         // Total duration in seconds
   volume: 0.8,                         // Default volume: 80% (0.0 to 1.0)
@@ -51,12 +52,12 @@ export const usePlayerStore = create((set, get) => ({
   clearRecent: () => {
     localStorage.removeItem("ruvibe_recent");
     localStorage.removeItem("ruvibe_current_track");
-    set({ recentlyPlayed: [], currentTrack: null });
+    set({ recentlyPlayed: [], currentTrack: null, isPlaying: false, currentTime: 0, duration: 0 });
   },
 
   // 1. Play specific track & load playlist queue
   playTrack: (track, trackList = null) => {
-    if (!track) return;
+    if (!track?.uri) return;
     let currentQueue = get().queue;
     if (trackList && trackList.length > 0) {
       currentQueue = trackList;
@@ -74,6 +75,7 @@ export const usePlayerStore = create((set, get) => ({
 
     set({
       currentTrack: track,
+      restartCount: get().restartCount + 1,
       isPlaying: true,
       currentTime: 0,
       duration: track.duration || 0,
@@ -84,16 +86,18 @@ export const usePlayerStore = create((set, get) => ({
 
   // 2. Play / Pause
   togglePlay: () => {
-    set((state) => ({ isPlaying: !state.isPlaying }));
+    if (get().currentTrack?.uri) set((state) => ({ isPlaying: !state.isPlaying }));
   },
 
   // 3. Skip to Next Song
   playNext: () => {
     const { queue, currentIndex, isShuffle, isRepeat, currentTrack } = get();
-    if (!queue || queue.length === 0) return;
-
     if (isRepeat && currentTrack) {
-      set({ currentTime: 0, isPlaying: true });
+      set({ currentTime: 0, restartCount: get().restartCount + 1, isPlaying: true });
+      return;
+    }
+    if (!queue.length) {
+      set({ isPlaying: false });
       return;
     }
 
@@ -105,50 +109,23 @@ export const usePlayerStore = create((set, get) => ({
     }
 
     const nextTrack = queue[nextIndex];
-    if (nextTrack) {
-      get().addToRecent(nextTrack);
-      try {
-        localStorage.setItem("ruvibe_current_track", JSON.stringify(nextTrack));
-      } catch (e) {
-        console.warn("Could not save currentTrack to localStorage", e);
-      }
-      set({
-        currentTrack: nextTrack,
-        currentIndex: nextIndex,
-        isPlaying: true,
-        currentTime: 0,
-        duration: nextTrack.duration || 0,
-      });
-    }
+    get().playTrack(nextTrack);
+    if (nextTrack?.uri) set({ currentIndex: nextIndex });
   },
 
   // 4. Skip to Previous Song
   playPrevious: () => {
     const { queue, currentIndex, currentTime } = get();
-    if (!queue || queue.length === 0) return;
-
     if (currentTime > 3) {
-      set({ currentTime: 0 });
+      set({ currentTime: 0, restartCount: get().restartCount + 1 });
       return;
     }
+    if (!queue.length) return;
 
     const prevIndex = (currentIndex - 1 + queue.length) % queue.length;
     const prevTrack = queue[prevIndex];
-    if (prevTrack) {
-      get().addToRecent(prevTrack);
-      try {
-        localStorage.setItem("ruvibe_current_track", JSON.stringify(prevTrack));
-      } catch (e) {
-        console.warn("Could not save currentTrack to localStorage", e);
-      }
-      set({
-        currentTrack: prevTrack,
-        currentIndex: prevIndex,
-        isPlaying: true,
-        currentTime: 0,
-        duration: prevTrack.duration || 0,
-      });
-    }
+    get().playTrack(prevTrack);
+    if (prevTrack?.uri) set({ currentIndex: prevIndex });
   },
 
   // 5. Toggle Shuffle & Repeat
@@ -201,11 +178,12 @@ export const usePlayerStore = create((set, get) => ({
   },
 
   setDuration: (duration) => {
-    set({ duration });
+    if (Number.isFinite(duration)) set({ duration });
   },
 
   setQueue: (tracks) => {
-    set({ queue: tracks });
+    const index = tracks.findIndex((track) => track._id === get().currentTrack?._id);
+    set({ queue: tracks, currentIndex: Math.max(0, index) });
   },
 
   // 8. Queue Management
