@@ -1,0 +1,79 @@
+:root {
+  /* Light Theme (Approved Excalidraw monochrome palette — unchanged) */
+  --bg-canvas: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #fafafa;
+  --bg-surface-elevated: #ffffff;
+  --bg-surface-hover: #f5f5f5;
+  --bg-surface-active-hover: #eaeaea;
+  --bg-sidebar: #f6f6f6;
+  --bg-player: #f5f5f5;
+  --bg-skeleton: #eaeaea;
+  --bg-placeholder: #303030;
+  --bg-progress-track: #cccccc;
+
+  /* Borders & Dividers */
+  --border-subtle: #dddddd;
+  --border-muted: #eeeeee;
+  --border-strong: #bbbbbb;
+  --border-ink: #222222;
+  --border-player: #cccccc;
+
+  /* Primary Brand & Active Accent (Monochrome Ink, no blue) */
+  --accent-primary: #151515;
+  --accent-primary-hover: #292929;
+  --accent-on-primary: #ffffff;
+
+  /* Text */
+  --text-primary: #151515;
+  --text-secondary: #555555;
+  --text-muted: #777777;
+
+  /* Semantic Status */
+  --status-success: #16a34a;
+  --status-warning: #d97706;
+  --status-danger: #dc2626;
+
+  /* Shape Hierarchy (Excalidraw proportions) */
+  --radius-cover: 5px;
+  --radius-chip: 16px;
+  --radius-tile: 8px;
+  --radius-banner: 12px;
+  --radius-pill: 9999px;
+
+  /* Layout Dimensions & Breakpoints */
+  --sidebar-width: 224px;
+  --sidebar-collapsed-width: 72px;
+  --header-height: 72px;
+  --player-height: 58px;
+  --bp-tablet: 768px;
+  --bp-desktop: 1200px;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #101010;
+  --bg-surface: #1e1e1e;
+  --bg-surface-muted: #242424;
+  --bg-surface-elevated: #242424;
+  --bg-surface-hover: #262626;
+  --bg-surface-active-hover: #2e2e2e;
+  --bg-sidebar: #171717;
+  --bg-player: #181818;
+  --bg-skeleton: #262626;
+  --bg-placeholder: #242424;
+  --bg-progress-track: #3a3a3a;
+
+  --border-subtle: #303030;
+  --border-muted: #2a2a2a;
+  --border-strong: #454545;
+  --border-ink: #525252;
+  --border-player: #303030;
+
+  --accent-primary: #ffffff;
+  --accent-primary-hover: #e5e5e5;
+  --accent-on-primary: #171717;
+
+  --text-primary: #ffffff;
+  --text-secondary: #a3a3a3;
+  --text-muted: #a3a3a3;
+}

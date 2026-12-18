@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const cookieParser = require("cookie-parser");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -56,6 +57,17 @@ const apiLimiter = rateLimit({
     message: "Too many requests. Please slow down.",
   },
 });
+
+function handleHealth(_req, res) {
+  res.status(200).json({
+    status: "ok",
+    uptime: Math.round(process.uptime()),
+    timestamp: new Date().toISOString(),
+    dbConnected: mongoose.connection.readyState === 1,
+  });
+}
+app.get("/api/health", handleHealth);
+app.get("/health", handleHealth);
 
 // 5. Routes with respective limiters
 app.use("/api/auth", authRoutes);

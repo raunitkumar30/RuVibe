@@ -20,8 +20,10 @@ if (missingEnv.length > 0) {
 
 const app = require("./src/app");
 const connectDB = require("./src/db/db");
+const { startCuratedScheduler } = require("./src/schedulers/catalogSync.scheduler");
 
 connectDB();
+startCuratedScheduler();
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {

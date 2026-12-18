@@ -1,6 +1,12 @@
 const express = require("express");
 const multer = require("multer");
 const musicController = require("../controllers/music.controller");
+const playbackController = require("../controllers/playback.controller");
+const artistController = require("../controllers/artist.controller");
+const albumController = require("../controllers/album.controller");
+const libraryController = require("../controllers/library.controller");
+const podcastController = require("../controllers/podcast.controller");
+const radioController = require("../controllers/radio.controller");
 const authMiddleware = require("../middlewares/auth.middleware");
 const asyncHandler = require("../middlewares/asyncHandler");
 
@@ -51,17 +57,22 @@ const router = express.Router();
 
 // Public Endpoints
 router.get("/", asyncHandler(musicController.getAllMusics));
-router.get("/top-artists", asyncHandler(musicController.getTopArtists));
+router.get("/top-artists", asyncHandler(artistController.getTopArtists));
 router.get("/search", asyncHandler(musicController.searchMusic));
-router.get("/podcasts", asyncHandler(musicController.searchPodcasts));
-router.get("/radio-stations", asyncHandler(musicController.getRadioStations));
+router.get("/podcasts", asyncHandler(podcastController.searchPodcasts));
+router.get("/radio-stations", asyncHandler(radioController.getRadioStations));
 router.get("/lyrics", asyncHandler(musicController.getLyrics));
-router.get("/albums", asyncHandler(musicController.getAllAlbums));
-router.get("/albums/:albumId", asyncHandler(musicController.getAlbumById));
+router.get("/albums", asyncHandler(albumController.getAllAlbums));
+router.get("/albums/:albumId", asyncHandler(albumController.getAlbumById));
+router.get("/playback/:musicId", asyncHandler(playbackController.getPlayback));
+router.get("/radio-queue/:musicId", asyncHandler(musicController.getSongRadioQueue));
 
 // Protected Endpoints (Specific routes defined before parameterized wildcards)
-router.get("/liked", authMiddleware.authUser, asyncHandler(musicController.getLikedMusics));
-router.get("/my-uploads", authMiddleware.authUser, asyncHandler(musicController.getMyUploads));
+router.get("/liked", authMiddleware.authUser, asyncHandler(libraryController.getLikedMusics));
+router.get("/history", authMiddleware.authUser, asyncHandler(libraryController.getListeningHistory));
+router.get("/mixes", authMiddleware.authUser, asyncHandler(musicController.getPersonalizedMixes));
+router.get("/analytics", authMiddleware.authArtist, asyncHandler(artistController.getArtistAnalytics));
+router.get("/my-uploads", authMiddleware.authUser, asyncHandler(artistController.getMyUploads));
 router.post(
   "/upload",
   authMiddleware.authArtist,
@@ -69,15 +80,17 @@ router.post(
     { name: "file", maxCount: 1 },
     { name: "coverImage", maxCount: 1 },
   ]),
-  asyncHandler(musicController.createMusic)
+  asyncHandler(artistController.createMusic)
 );
 router.post(
   "/create-album",
   authMiddleware.authArtist,
-  asyncHandler(musicController.createAlbum)
+  asyncHandler(albumController.createAlbum)
 );
-router.patch("/:musicId", authMiddleware.authArtist, asyncHandler(musicController.updateMyMusic));
-router.delete("/:musicId", authMiddleware.authArtist, asyncHandler(musicController.deleteMyMusic));
-router.post("/:musicId/like", authMiddleware.authUser, asyncHandler(musicController.toggleLikeMusic));
+router.patch("/:musicId", authMiddleware.authArtist, asyncHandler(artistController.updateMyMusic));
+router.delete("/:musicId", authMiddleware.authArtist, asyncHandler(artistController.deleteMyMusic));
+router.post("/:musicId/like", authMiddleware.authUser, asyncHandler(libraryController.toggleLikeMusic));
+router.post("/:musicId/play", authMiddleware.authUser, asyncHandler(playbackController.recordPlay));
+router.post("/:musicId/skip", authMiddleware.authUser, asyncHandler(playbackController.recordSkip));
 
 module.exports = router;

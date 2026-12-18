@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Environment variables (preserve .env.example)
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+build/
+
+# Test & coverage outputs
+coverage/
+playwright-report/
+test-results/
+
+# Visual audit screenshots
+artifacts/screenshots/
+
+# Tooling caches
+.vite/
+.cache/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+desktop.ini

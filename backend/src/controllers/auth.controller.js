@@ -3,6 +3,7 @@ const { OAuth2Client } = require("google-auth-library");
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
 
 // Standard cookie configuration
 const getCookieOptions = () => ({
@@ -163,6 +164,7 @@ async function getMe(req, res) {
         role: user.role,
         avatar: user.avatar || "",
         likedSongs: user.likedSongs || [],
+        preferences: user.preferences || { genres: [], languages: [], artists: [] },
       },
     });
   } catch (error) {
@@ -299,6 +301,158 @@ async function becomeArtist(req, res) {
   }
 }
 
+// 7. Update Profile (username / avatar)
+async function updateProfile(req, res) {
+  try {
+    const user = await userModel.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if (req.body.username !== undefined) {
+      const cleanUsername = String(req.body.username).trim();
+      if (cleanUsername.length < 3 || cleanUsername.length > 30) {
+        return res.status(400).json({ message: "Username must be between 3 and 30 characters" });
+      }
+      if (cleanUsername !== user.username) {
+        const taken = await userModel.findOne({ username: cleanUsername, _id: { $ne: user._id } });
+        if (taken) {
+          return res.status(409).json({ message: "Username is already taken" });
+        }
+        user.username = cleanUsername;
+      }
+    }
+
+    if (req.body.avatar !== undefined) {
+      const cleanAvatar = String(req.body.avatar || "").trim().slice(0, 500);
+      if (cleanAvatar && !/^https?:\/\//i.test(cleanAvatar)) {
+        return res.status(400).json({ message: "Avatar must be a valid HTTP(S) URL" });
+      }
+      user.avatar = cleanAvatar;
+    }
+
+    await user.save();
+
+    return res.status(200).json({
+      message: "Profile updated successfully",
+      user: {
+        id: user._id,
+        username: user.username,
+        email: user.email,
+        role: user.role,
+        avatar: user.avatar || "",
+        preferences: user.preferences || { genres: [], languages: [], artists: [] },
+      },
+    });
+  } catch (error) {
+    console.error("Update profile error:", error);
+    return res.status(500).json({ message: "Failed to update profile" });
+  }
+}
+
+// 8. Update Music Preferences (genres, languages, artists)
+async function updatePreferences(req, res) {
+  try {
+    const sanitizeList = (arr, max = 20) =>
+      Array.isArray(arr)
+        ? [...new Set(arr.map((v) => String(v || "").trim().slice(0, 60)).filter(Boolean))].slice(0, max)
+        : [];
+
+    const updates = {};
+    if (req.body.genres !== undefined) updates["preferences.genres"] = sanitizeList(req.body.genres);
+    if (req.body.languages !== undefined) updates["preferences.languages"] = sanitizeList(req.body.languages);
+    if (req.body.artists !== undefined) updates["preferences.artists"] = sanitizeList(req.body.artists);
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ message: "Provide genres, languages, or artists to update" });
+    }
+
+    const user = await userModel.findByIdAndUpdate(
+      req.user.id,
+      { $set: updates },
+      { new: true, select: "preferences" }
+    );
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    return res.status(200).json({
+      message: "Music preferences saved",
+      preferences: user.preferences,
+    });
+  } catch (error) {
+    console.error("Update preferences error:", error);
+    return res.status(500).json({ message: "Failed to save preferences" });
+  }
+}
+
+// 9. Forgot Password (generates time-limited SHA-256 hashed reset token)
+async function forgotPassword(req, res) {
+  try {
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    if (!email) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    const user = await userModel.findOne({ email });
+    const genericMsg =
+      "If an account with that email exists, password reset instructions have been generated.";
+
+    if (!user) {
+      return res.status(200).json({ message: genericMsg });
+    }
+
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    const hashedToken = crypto.createHash("sha256").update(rawToken).digest("hex");
+
+    user.resetPasswordToken = hashedToken;
+    user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000);
+    await user.save();
+
+    return res.status(200).json({
+      message: genericMsg,
+      ...(process.env.NODE_ENV !== "production" ? { resetToken: rawToken } : {}),
+    });
+  } catch (error) {
+    console.error("Forgot password error:", error);
+    return res.status(500).json({ message: "Failed to process password reset request" });
+  }
+}
+
+// 10. Reset Password
+async function resetPassword(req, res) {
+  try {
+    const rawToken = String(req.body?.token || "").trim();
+    const newPassword = String(req.body?.newPassword || "");
+
+    if (!rawToken || newPassword.length < 6) {
+      return res.status(400).json({
+        message: "Valid reset token and a password of at least 6 characters are required",
+      });
+    }
+
+    const hashedToken = crypto.createHash("sha256").update(rawToken).digest("hex");
+    const user = await userModel.findOne({
+      resetPasswordToken: hashedToken,
+      resetPasswordExpires: { $gt: new Date() },
+    });
+
+    if (!user) {
+      return res.status(400).json({ message: "Invalid or expired reset token" });
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    user.resetPasswordToken = null;
+    user.resetPasswordExpires = null;
+    await user.save();
+
+    return res.status(200).json({ message: "Password reset successful. Please sign in." });
+  } catch (error) {
+    console.error("Reset password error:", error);
+    return res.status(500).json({ message: "Failed to reset password" });
+  }
+}
+
 module.exports = {
   registerUser,
   loginUser,
@@ -306,4 +460,8 @@ module.exports = {
   logoutUser,
   googleLogin,
   becomeArtist,
+  updateProfile,
+  updatePreferences,
+  forgotPassword,
+  resetPassword,
 };

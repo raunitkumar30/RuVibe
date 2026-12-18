@@ -42,6 +42,31 @@ const userSchema = new mongoose.Schema(
       type: [mongoose.Schema.Types.Mixed],
       default: [],
     },
+    savedPlaylists: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Playlist" }],
+      default: [],
+    },
+    followedArtists: {
+      type: [String],
+      default: [],
+    },
+    listeningHistory: {
+      type: [mongoose.Schema.Types.Mixed],
+      default: [],
+    },
+    preferences: {
+      genres: { type: [String], default: [] },
+      languages: { type: [String], default: [] },
+      artists: { type: [String], default: [] },
+    },
+    resetPasswordToken: {
+      type: String,
+      default: null,
+    },
+    resetPasswordExpires: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

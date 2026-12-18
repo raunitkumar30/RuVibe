@@ -1,150 +1,185 @@
-const playlistModel = require("../models/playlist.model");
-const musicModel = require("../models/music.model");
+const playlistService = require("../services/playlist.service");
+const recommendationService = require("../services/recommendation.service");
+const { syncAllCuratedPlaylists, getSyncLogs } = require("../services/catalogSync.service");
+const { isObjectId } = require("../utils/sanitization");
 
-// 1. Create a new playlist
 async function createPlaylist(req, res) {
-    const { name, description } = req.body;
+  const { name, description } = req.body;
+  if (!name || String(name).trim() === "") {
+    return res.status(400).json({ message: "Playlist name is required" });
+  }
 
-    if (!name || name.trim() === "") {
-        return res.status(400).json({ message: "Playlist name is required" });
-    }
+  const playlist = await playlistService.createPlaylist({
+    userId: req.user.id,
+    name,
+    description,
+  });
 
-    const playlist = new playlistModel({
-        name,
-        description: description || "",
-        user: req.user.id,
-        musics: [],
-    });
-
-    await playlist.save();
-
-    return res.status(201).json({
-        message: "Playlist created successfully",
-        playlist,
-    });
+  return res.status(201).json({
+    message: "Playlist created successfully",
+    playlist,
+  });
 }
 
-// 2. Get all playlists created by the logged-in user
 async function getMyPlaylists(req, res) {
-    const playlists = await playlistModel
-        .find({ user: req.user.id })
-        .populate("musics", "title coverArt duration uri artist");
-
-    return res.status(200).json({
-        message: "Playlists fetched successfully",
-        playlists,
-    });
+  const playlists = await playlistService.getMyPlaylists(req.user.id);
+  return res.status(200).json({
+    message: "Playlists fetched successfully",
+    playlists,
+  });
 }
 
-// 3. Get single playlist by ID (with all track details)
 async function getPlaylistById(req, res) {
-    const { id } = req.params;
+  const { id } = req.params;
+  if (!isObjectId(id)) {
+    return res.status(400).json({ message: "Invalid playlist ID" });
+  }
 
-    const playlist = await playlistModel
-        .findOne({ _id: id, user: req.user.id })
-        .populate({
-            path: "musics",
-            populate: { path: "artist", select: "username email" },
-        });
-
-    if (!playlist) {
-        return res.status(404).json({ message: "Playlist not found or unauthorized" });
-    }
-
-    return res.status(200).json({
-        message: "Playlist fetched successfully",
-        playlist,
-    });
+  const { status, body } = await playlistService.getPlaylistById({ id, userId: req.user.id });
+  return res.status(status).json(body);
 }
 
-/// 4. Add a song to a playlist (supports both uploaded & search songs)
+async function updatePlaylist(req, res) {
+  const { id } = req.params;
+  if (!isObjectId(id)) {
+    return res.status(400).json({ message: "Invalid playlist ID" });
+  }
+
+  const updates = {};
+  if (req.body.name !== undefined) {
+    const cleanName = String(req.body.name).trim().slice(0, 120);
+    if (!cleanName) {
+      return res.status(400).json({ message: "Playlist name cannot be empty" });
+    }
+    updates.name = cleanName;
+  }
+  if (req.body.description !== undefined) {
+    updates.description = String(req.body.description).trim().slice(0, 400);
+  }
+
+  const { status, body } = await playlistService.updatePlaylist({
+    id,
+    userId: req.user.id,
+    updates,
+  });
+  return res.status(status).json(body);
+}
+
+async function deletePlaylist(req, res) {
+  const { id } = req.params;
+  if (!isObjectId(id)) {
+    return res.status(400).json({ message: "Invalid playlist ID" });
+  }
+
+  const { status, body } = await playlistService.deletePlaylist({ id, userId: req.user.id });
+  return res.status(status).json(body);
+}
+
 async function addMusicToPlaylist(req, res) {
-    const { id } = req.params; // playlist ID
-    let { musicId, title, artist, uri, coverArt, duration, genre } = req.body;
+  const { id } = req.params;
+  if (!isObjectId(id)) {
+    return res.status(400).json({ message: "Invalid playlist ID" });
+  }
 
-    try {
-        const playlist = await playlistModel.findOne({ _id: id, user: req.user.id });
-        if (!playlist) {
-            return res.status(404).json({ message: "Playlist not found or unauthorized" });
-        }
-
-        // If it's a global track or not yet an ObjectId in DB, save it as an external reference
-        if (!musicId || String(musicId).startsWith("global_") || String(musicId).startsWith("chart_") || String(musicId).length !== 24) {
-            let existingMusic = await musicModel.findOne({ uri });
-            if (!existingMusic && title) {
-                const cleanArtist = typeof artist === "object"
-                    ? artist?.username || artist?.name || "Artist"
-                    : artist || "Artist";
-
-                existingMusic = new musicModel({
-                    title: title || "Unknown Title",
-                    uri: uri,
-                    artist: null, // NOT uploaded by user
-                    artistName: cleanArtist,
-                    isUploaded: false,
-                    coverArt: coverArt || "https://via.placeholder.com/600",
-                    duration: duration || 0,
-                    genre: genre || "Pop",
-                    likes: [],
-                });
-                await existingMusic.save();
-            }
-            if (existingMusic) {
-                musicId = existingMusic._id;
-            }
-        }
-
-        // Check if already in playlist
-        const alreadyInPlaylist = playlist.musics.some(
-            (m) => String(m) === String(musicId)
-        );
-
-        if (alreadyInPlaylist) {
-            return res.status(400).json({ message: "Song is already in this playlist" });
-        }
-
-        playlist.musics.push(musicId);
-        await playlist.save();
-
-        return res.status(200).json({
-            message: "Song added to playlist",
-            playlist,
-        });
-    } catch (error) {
-        console.error("Add to playlist error:", error);
-        return res.status(500).json({ message: "Failed to add song to playlist" });
-    }
+  try {
+    const { status, body } = await playlistService.addMusicToPlaylist({
+      id,
+      userId: req.user.id,
+      payload: req.body || {},
+    });
+    return res.status(status).json(body);
+  } catch (error) {
+    console.error("Add to playlist error:", error);
+    return res.status(500).json({ message: "Failed to add song to playlist" });
+  }
 }
 
-// 5. Remove Song from Playlist (with ownership check)
 async function removeMusicFromPlaylist(req, res) {
-    const { id, musicId } = req.params;
+  const { id, musicId } = req.params;
+  if (!isObjectId(id)) {
+    return res.status(400).json({ message: "Invalid playlist ID" });
+  }
 
-    try {
-        const playlist = await playlistModel.findOne({ _id: id, user: req.user.id });
-        if (!playlist) {
-            return res.status(404).json({ message: "Playlist not found or unauthorized" });
-        }
+  try {
+    const { status, body } = await playlistService.removeMusicFromPlaylist({
+      id,
+      musicId,
+      userId: req.user.id,
+    });
+    return res.status(status).json(body);
+  } catch (error) {
+    console.error("Remove from playlist error:", error);
+    return res.status(500).json({ message: "Failed to remove song from playlist" });
+  }
+}
 
-        playlist.musics = playlist.musics.filter(
-            (m) => String(m) !== String(musicId)
-        );
-        await playlist.save();
+async function getDiscoverPlaylists(_req, res) {
+  const playlists = await playlistService.getDiscoverPlaylists();
+  return res.status(200).json({ playlists });
+}
 
-        return res.status(200).json({
-            message: "Song removed from playlist",
-            musicId,
-        });
-    } catch (error) {
-        console.error("Remove from playlist error:", error);
-        return res.status(500).json({ message: "Failed to remove song from playlist" });
-    }
+async function getDiscoverPlaylistBySlug(req, res) {
+  const { status, body } = await playlistService.getDiscoverPlaylistBySlug(req.params.slugOrId);
+  return res.status(status).json(body);
+}
+
+async function syncCuratedPlaylists(_req, res) {
+  try {
+    const synced = await syncAllCuratedPlaylists();
+    return res.status(200).json({ message: "Curated playlists synced", synced });
+  } catch (err) {
+    return res.status(503).json({ message: err.message || "Curated sync failed" });
+  }
+}
+
+async function getCuratedSyncLogs(req, res) {
+  const logs = await getSyncLogs(req.query.limit);
+  return res.status(200).json({ logs });
+}
+
+async function generateAiPlaylist(req, res) {
+  const mood = String(req.body?.mood || "").trim();
+  const genres = Array.isArray(req.body?.genres) ? req.body.genres.filter(Boolean) : [];
+  const languages = Array.isArray(req.body?.languages) ? req.body.languages.filter(Boolean) : [];
+  const saveToLibrary = req.body?.saveToLibrary !== false;
+
+  if (!mood && genres.length === 0) {
+    return res.status(400).json({ message: "Provide a mood or at least one genre" });
+  }
+
+  try {
+    const { status, body } = await recommendationService.generateAiPlaylist({
+      userId: req.user.id,
+      mood,
+      genres,
+      languages,
+      name: req.body?.name,
+      saveToLibrary,
+    });
+    return res.status(status).json(body);
+  } catch (error) {
+    console.error("AI playlist generation error:", error);
+    return res.status(500).json({ message: "Failed to generate AI playlist" });
+  }
+}
+
+async function getSavedAiMixes(req, res) {
+  const playlists = await recommendationService.getSavedAiMixes(req.user.id);
+  return res.status(200).json({ playlists });
 }
 
 module.exports = {
-    createPlaylist,
-    getMyPlaylists,
-    getPlaylistById,
-    addMusicToPlaylist,
-    removeMusicFromPlaylist,
+  createPlaylist,
+  getMyPlaylists,
+  getPlaylistById,
+  updatePlaylist,
+  deletePlaylist,
+  addMusicToPlaylist,
+  removeMusicFromPlaylist,
+  getDiscoverPlaylists,
+  getDiscoverPlaylistBySlug,
+  syncCuratedPlaylists,
+  getCuratedSyncLogs,
+  generateAiPlaylist,
+  getSavedAiMixes,
 };
