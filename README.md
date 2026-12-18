@@ -1,11 +1,11 @@
-# 🎵 RuVibe — Next-Gen Music & Audio Streaming Platform
+# 🎵 RuVibe — Full-Stack Music & Audio Streaming Platform
 
 <p align="center">
   <img src="./frontend/public/favicon.svg" alt="RuVibe Logo" width="80" height="80" />
 </p>
 
 <p align="center">
-  <strong>A full-stack, high-fidelity music & audio streaming platform engineered for real-time playback, live chart streaming, Google OAuth 2.0, verified artist publishing, and intelligent listener curation.</strong>
+  <strong>A production-grade music & audio streaming platform engineered for real-time playback, 48-hour MongoDB catalog curation, Google OAuth 2.0, Artist Studio analytics & publishing, and responsive monochrome Light/Dark themes.</strong>
 </p>
 
 <p align="center">
@@ -27,39 +27,35 @@
 
 ## 🌟 Highlights & Architecture
 
-- **⚡ Real-Time Streaming Audio Engine:** Built on HTML5 Audio with click-to-seek, volume control, playback rate stepping (0.75x–2x), repeat, shuffle, and persistent playback resume across reloads.
-- **📈 Live Top Charts & Fallback Pipeline:** Dual-layer pipeline streaming live chart metadata from JioSaavn and iTunes APIs, combined seamlessly with community tracks.
-- **🔐 Dual Auth + Google OAuth 2.0:** Email/password and Google Sign-In (`@react-oauth/google` + `google-auth-library`) with `httpOnly` cookies, Bearer token fallback, Google avatar display, and one-click Listener → Artist Studio upgrade.
-- **🎙️ Verified Artist Studio:** Artists can upload audio tracks with optional custom cover artwork to ImageKit CDN, edit title/genre metadata, delete tracks, and manage their catalog under **"My Uploaded Songs"**.
-- **📱 Responsive Desktop & Mobile UI:** 3-column desktop dock with a slide-over navigation drawer (`< lg`), compact bottom mini-player (`< xl`), and `React.lazy` code-splitting wrapped in an `ErrorBoundary`.
-- **✨ Intelligent Listener Curation:** Listeners get one-click mood curation (*Chill Hits*, *Acoustic Vibes*, *Trending Today*) directly through an animated profile pill dropdown.
-- **📀 Studio Albums & Artist Profiles:** Full studio album tracklists and verified artist profiles with paginated discographies.
-- **📻 Live Radio & Real Podcasts:** Built-in worldwide radio streaming and searchable podcast episodes.
-- **📝 Live Synchronized Lyrics:** Pulls track lyrics in real-time or provides fallback lyric cards.
-- **🌙 Sleep Timer & Full-Screen Ambient Mode:** Timed auto-pause countdown and immersive full-screen karaoke player.
-- **🔒 Automated Security & Hardening:** Strict HTTP-only cookies, scoped rate limiting, Helmet security headers, ReDoS prevention, Multer MIME allowlists, fail-fast env validation, and a Vitest + Supertest security suite.
+- **⚡ Persistent Audio Engine & Isolated Progress Rendering:** Single HTML5 Audio engine with seek, volume/mute, playback speed (`0.75x–1.5x`), shuffle, repeat, sleep timer, MediaSession controls, queue management, and isolated `<ProgressBar />` subscriptions so 4Hz playback ticks never re-render the rest of the player or app.
+- **🗂️ MongoDB-First Curation & 48-Hour Scheduler:** Automated curated playlists (*Trending on RuVibe*, *Bollywood Hits*, *Punjabi Vibes*, *Chill Mix*, *Workout Mix*, *Pop Hits*, *New Releases*) powered by 7-day engagement scoring, cold-start seeding, distributed locking, and sync logs.
+- **🌗 Monochrome Light, Dark & System Themes:** Semantic CSS custom properties (`styles/tokens.css`) applied before first paint to prevent flash, preserving uninterrupted audio playback and navigation state on theme switches.
+- **📱 Responsive Fixed-Shell UI:** `100dvh` AppShell with stationary sidebar/navbar, sticky Explore filter header, independently scrollable main content, mobile drawer navigation (`< 768px`), mobile full-navbar search transformation, collapsible tablet sidebar (`768–1199px`), and expanded desktop sidebar (`>= 1200px`).
+- **🔐 Dual Auth + Google OAuth 2.0:** Email/password, password reset, and Google Sign-In (`@react-oauth/google` + `google-auth-library`) with `httpOnly` cookies, Bearer token fallback, and Listener/Artist roles.
+- **🎙️ Verified Artist Studio:** Upload audio tracks with optional cover art to ImageKit CDN, create albums, edit/delete uploads, and inspect real play/like analytics.
+- **✨ Personalized Mixes & AI Curator:** *On Repeat*, *Discover Weekly*, *Daily Mix*, mood/genre playlist generation, and saved mixes.
+- **📻 Podcasts, Live Radio & Lyrics:** Searchable podcast episodes, worldwide Radio Browser live streams, and Lyrics.ovh integration.
+- **🔒 Security & Automated Testing:** Strict `httpOnly` cookies, scoped rate limiting, Helmet headers, ReDoS escaping, Multer MIME allowlists, fail-fast env validation, 38 backend Vitest tests, 49 frontend Vitest tests, ESLint, and Playwright E2E regression tests.
 
 ---
 
 ## 🛠️ Tech Stack
 
 ### **Frontend**
-- **Framework:** React 19 (Vite 8)
-- **Styling:** Tailwind CSS 4 (Glassmorphism & animated glowing UI)
-- **Icons:** Lucide React
-- **State Management:** Zustand 5 (Persistent player store, toast store, favorites store, auth store)
-- **Authentication:** `@react-oauth/google` (Google Identity Services)
-- **HTTP Client:** Axios (Centralized instance with credentials, Bearer token injection, and 401 handler)
+- **Framework:** React 19 + Vite 8 + React Router v7 (`React.lazy` routes + `ErrorBoundary`)
+- **Styling:** Tailwind CSS 4 + semantic CSS tokens (`Light`, `Dark`, `System`)
+- **State & Data:** TanStack Query v5 (server state, caching, cancellation) + Zustand 5 (player/UI/session client state)
+- **Forms & Validation:** React Hook Form + Zod
+- **Icons & Client:** Lucide React + Axios
+- **Testing:** Vitest, React Testing Library, Playwright E2E
 
 ### **Backend**
-- **Runtime:** Node.js (Express 5)
-- **Database:** MongoDB with Mongoose 9 ODM
-- **Authentication:** JWT (`httpOnly`, `secure`, `sameSite` cookies + `Authorization: Bearer` fallback) & `google-auth-library`
-- **Password Hashing:** bcryptjs (Cost factor 10)
+- **Runtime:** Node.js + Express 5
+- **Database:** MongoDB + Mongoose 9
+- **Authentication:** JWT (`httpOnly`, `secure`, `sameSite` cookies + `Authorization: Bearer` fallback), `bcryptjs`, `google-auth-library`
 - **Cloud Storage:** ImageKit Node.js SDK v7
-- **Security:** Helmet (CORP cross-origin configured), `express-rate-limit`, cookie-parser
-- **Testing:** Vitest + Supertest (Automated security & auth test suite)
-- **Encryption:** CryptoJS DES decryption for streaming media URLs
+- **Security:** Helmet, `express-rate-limit`, `cookie-parser`, Multer file/MIME validation
+- **Testing:** Vitest + Supertest
 
 ---
 
@@ -69,71 +65,43 @@
 ruvibe/
 ├── backend/
 │   ├── src/
-│   │   ├── controllers/
-│   │   │   ├── auth.controller.js       # Register, login, me, and secure cookie clearing
-│   │   │   ├── music.controller.js      # Charts, search, uploads, albums, lyrics, artist catalog
-│   │   │   └── playlist.controller.js   # User playlist CRUD with ownership validation
-│   │   ├── db/
-│   │   │   └── db.js                    # MongoDB connection logic
-│   │   ├── middlewares/
-│   │   │   ├── asyncHandler.js          # Promise error wrapper
-│   │   │   └── auth.middleware.js       # JWT cookie & Bearer token verification
-│   │   ├── models/
-│   │   │   ├── album.model.js           # Album schema
-│   │   │   ├── music.model.js           # Music schema
-│   │   │   ├── playlist.model.js        # Playlist schema
-│   │   │   └── user.model.js            # User schema with roles ('user' | 'artist')
-│   │   ├── routes/
-│   │   │   ├── auth.routes.js           # Auth routes (/api/auth)
-│   │   │   ├── music.routes.js          # Music routes (/api/music)
-│   │   │   └── playlist.routes.js       # Playlist routes (/api/playlists)
-│   │   ├── services/
-│   │   │   ├── musicApi.service.js      # JioSaavn, iTunes, Radio & Lyrics API integrations
-│   │   │   └── storage.service.js       # ImageKit media upload pipeline
-│   │   ├── app.js                       # Express app configuration, health check & middleware pipeline
-│   ├── tests/
-│   │   └── security.test.js             # Vitest + Supertest security & RBAC test suite
-│   ├── server.js                        # Fail-fast env validation & server bootstrap
-│   ├── .env.example                     # Backend environment template
+│   │   ├── constants/              # Non-music celebrity filter list
+│   │   ├── controllers/            # album, artist, auth, library, music, playback, playlist, podcast, radio
+│   │   ├── db/                     # MongoDB connection
+│   │   ├── middlewares/            # asyncHandler, JWT cookie/Bearer auth & role guards
+│   │   ├── models/                 # album, catalogSync, music, playlist, user schemas
+│   │   ├── providers/              # jiosaavn, itunes, radioBrowser, lyrics, externalDiscovery adapters
+│   │   ├── routes/                 # /api/auth, /api/music, /api/playlists
+│   │   ├── schedulers/             # 48-hour background catalog sync scheduler
+│   │   ├── services/               # catalogSync, coldStart, distributedLock, engagementRanking, library,
+│   │   │                           # musicCatalog, playback, playlist, recommendation, artistStudio, cache, storage
+│   │   ├── utils/                  # deduplicator, metadataClassifier, pagination, retry, sanitization, trackNormalizer
+│   │   └── app.js                  # Express app, middleware pipeline & /api/health
+│   ├── tests/                      # features.test.js, modularization.test.js, security.test.js, sync.test.js
+│   ├── server.js                   # Fail-fast env validation, DB connect & scheduler bootstrap
+│   ├── .env.example
 │   └── package.json
 │
 ├── frontend/
+│   ├── e2e/                        # ruvibe.e2e.spec.js, capture-171.spec.js
 │   ├── src/
-│   │   ├── api/
-│   │   │   └── axios.js                 # Configured Axios instance with Bearer & 401 handling
-│   │   ├── components/
-│   │   │   ├── AddToPlaylistModal.jsx   # Add track to user playlist modal
-│   │   │   ├── AlbumsView.jsx           # Studio albums grid and tracklist drawer
-│   │   │   ├── ArtistsView.jsx          # Artists directory and profile view
-│   │   │   ├── AuthModal.jsx            # Sign in / Register / Google OAuth modal
-│   │   │   ├── ErrorBoundary.jsx        # Graceful React crash recovery UI
-│   │   │   ├── FavoritesView.jsx        # Liked songs view
-│   │   │   ├── FullScreenPlayer.jsx     # Ambient full-screen karaoke player
-│   │   │   ├── GenresGrid.jsx           # Genre quick-filter cards
-│   │   │   ├── GenresView.jsx           # Browse all genres view
-│   │   │   ├── HeroBanner.jsx           # Dynamic #1 featured release header
-│   │   │   ├── MyUploadsView.jsx        # Artist uploaded tracks with edit & delete
-│   │   │   ├── Navbar.jsx               # Responsive header, search, avatar & profile dropdown
-│   │   │   ├── PlaylistView.jsx         # Custom user playlist detail view
-│   │   │   ├── PodcastView.jsx          # Real podcast streaming by category
-│   │   │   ├── RadioView.jsx            # Live global radio stations
-│   │   │   ├── RecentView.jsx           # Listening history view
-│   │   │   ├── RightPlayer.jsx          # Docked player with lyrics & queue drawers
-│   │   │   ├── Sidebar.jsx              # Responsive drawer sidebar with real user playlists
-│   │   │   ├── TopArtists.jsx           # Trending artists carousel
-│   │   │   ├── TopCharts.jsx            # Live top chart tracks table
-│   │   │   └── UploadModal.jsx          # Artist audio & optional cover art upload modal
-│   │   ├── store/
-│   │   │   ├── useAuthStore.js          # User session store
-│   │   │   ├── useFavoritesStore.js     # Liked songs store (optimistic UI)
-│   │   │   ├── usePlayerStore.js        # Playback engine, queue, and sleep timer
-│   │   │   └── useToastStore.js         # Animated notification toasts
-│   │   ├── App.jsx                      # Main application view manager
-│   │   └── main.jsx                     # Vite React entrypoint
-│   ├── .env.example                     # Frontend environment template
+│   │   ├── api/                    # Axios client & domain API modules
+│   │   ├── components/             # cards, feedback, shared modals/menus, ui primitives
+│   │   ├── constants/              # queryKeys, playbackStatus, musicSources
+│   │   ├── features/               # account, albums, artists, artistStudio, curator, explore,
+│   │   │                           # layout, library, music, player, playlists, podcasts, radio, search
+│   │   ├── hooks/                  # useAuth, useArtistStudio, useCatalog, useDiscovery, useLibraryActions, etc.
+│   │   ├── routes/                 # AppRouter & ProtectedRoute
+│   │   ├── stores/                 # player.store, ui.store, authSession.store, theme.store
+│   │   ├── styles/                 # tokens.css (Light & Dark themes) & global styles
+│   │   ├── tests/                  # f1–f16 Vitest + React Testing Library suites
+│   │   └── utils/                  # normalizeTrack, formatDuration
+│   ├── .env.example
+│   ├── playwright.config.js
 │   ├── vite.config.js
 │   └── package.json
 │
+├── .gitignore
 └── README.md
 ```
 
@@ -142,7 +110,7 @@ ruvibe/
 ## ⚙️ Environment Configuration
 
 ### **Backend (`backend/.env`)**
-Create a `.env` file inside the `backend` folder:
+Copy `backend/.env.example` to `backend/.env`:
 
 ```env
 PORT=3000
@@ -155,17 +123,21 @@ GOOGLE_CLIENT_ID=your_google_oauth_client_id
 
 IMAGEKIT_PRIVATE_KEY=your_imagekit_private_key
 
-# Streaming APIs
+# Streaming & Metadata APIs
 JIOSAAVN_API_URL=https://www.jiosaavn.com/api.php
 JIOSAAVN_DES_KEY=38346591
 JIOSAAVN_CHARTS_PLAYLIST_ID=1134548194
 ITUNES_API_URL=https://itunes.apple.com/search
 RADIO_BROWSER_API_URL=https://de1.api.radio-browser.info/json/stations/search
 LYRICS_API_URL=https://api.lyrics.ovh/v1
+
+# Optional external discovery (MusicBrainz / ListenBrainz; disabled by default)
+ENABLE_EXTERNAL_DISCOVERY=false
+MUSICBRAINZ_USER_AGENT=
 ```
 
 ### **Frontend (`frontend/.env`)**
-Create a `.env` file inside the `frontend` folder:
+Copy `frontend/.env.example` to `frontend/.env`:
 
 ```env
 VITE_API_BASE_URL=http://localhost:3000/api
@@ -188,7 +160,7 @@ cd backend
 npm install
 npm run dev
 ```
-*The backend API server will start at `http://localhost:3000`.*
+*The backend API server starts at `http://localhost:3000`.*
 
 ### **3. Setup and Run the Frontend**
 In a new terminal window:
@@ -197,41 +169,29 @@ cd frontend
 npm install
 npm run dev
 ```
-*The frontend development server will launch at `http://localhost:5173`.*
+*The frontend development server launches at `http://localhost:5173`.*
 
-### **4. Run Automated Security Tests**
+### **4. Run Tests, Lint & Build**
 ```bash
-cd backend
-npm test
+# Backend Vitest suite (38 tests across 4 files)
+cd backend && npm test
+
+# Frontend lint, Vitest suite (49 tests across 14 files), and production build
+cd frontend && npm run lint && npm test && npm run build
+
+# Playwright E2E & responsive regression suite
+cd frontend && npx playwright test e2e/ruvibe.e2e.spec.js
 ```
-*Runs the Vitest + Supertest suite covering auth (`401`/`403`), privilege escalation sanitization, Multer MIME rejection, regex escaping, and rate limiting.*
-
----
-
-## ⌨️ Desktop Keyboard Shortcuts
-
-RuVibe includes native desktop keyboard shortcuts:
-
-| Key | Action |
-|:---|:---|
-| <kbd>Space</kbd> | Play / Pause current track |
-| <kbd>→</kbd> | Skip to next track in queue |
-| <kbd>←</kbd> | Skip to previous track in queue |
-| <kbd>M</kbd> | Toggle Mute / Unmute |
-| <kbd>L</kbd> | Like / Unlike currently playing song |
-| <kbd>F</kbd> | Toggle Full-Screen Ambient Karaoke Player |
 
 ---
 
 ## 🛡️ Security Features
 
 - **XSS-Resistant Cookies:** Auth tokens are stored in `httpOnly`, `secure`, and `sameSite` cookies to prevent JavaScript token theft.
-- **Dual Rate Limiting:**
-  - `authLimiter`: Strict 25 requests per 15-minute window on `/register`, `/login`, and `/google` to prevent brute-force attacks without blocking `/me` session checks.
-  - `apiLimiter`: 300 requests per 15-minute window on streaming and search endpoints.
-- **ReDoS Prevention:** Search queries are sanitized via a regex escaper prior to MongoDB query construction.
-- **Role-Based Access Control (RBAC):** Restricts music publishing, editing, deletion, and album creation strictly to authenticated users with `role: "artist"` (with ownership checks on track updates/deletes).
-- **Ownership Verification:** Scopes private playlist access strictly to `{ _id, user: req.user.id }`.
+- **Dual Rate Limiting:** Strict rate limiting on auth endpoints (`/register`, `/login`, `/google`) plus API-wide throttling on streaming and search routes.
+- **ReDoS Prevention:** Search queries are sanitized via `escapeRegex` prior to MongoDB regex queries.
+- **Role-Based Access Control (RBAC):** Restricts music publishing, editing, deletion, analytics, and album creation strictly to authenticated users with `role: "artist"`.
+- **Ownership Verification:** Private playlist and uploaded track mutations verify `req.user.id` ownership.
 - **Upload Validation:** Capped at 25 MB with strict audio (`mp3`, `wav`, `ogg`, `m4a`, `aac`) and optional cover art (`jpg`, `png`, `webp`, max 5 MB) MIME filtering.
 - **Fail-Fast Env Validation:** Server refuses to boot if required secrets (`MONGO_URI`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `IMAGEKIT_PRIVATE_KEY`) are missing.
 
