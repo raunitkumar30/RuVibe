@@ -37,7 +37,7 @@ async function toggleLikeMusic({ musicId, userId, body = {} }) {
           },
         },
       ],
-      { new: true, select: "likedSongs", updatePipeline: true }
+      { returnDocument: "after", select: "likedSongs", updatePipeline: true }
     );
     if (!updatedUser) {
       return { status: 404, body: { message: "User not found" } };
@@ -91,7 +91,7 @@ async function toggleLikeMusic({ musicId, userId, body = {} }) {
         },
       },
     },
-    { new: true, select: "likedSongs" }
+    { returnDocument: "after", select: "likedSongs" }
   );
 
   if (insertedUser) {
@@ -193,7 +193,7 @@ async function toggleSavePlaylist({ id, userId, saved }) {
     : { $pull: { savedPlaylists: id } };
 
   const updated = await userModel.findByIdAndUpdate(userId, update, {
-    new: true,
+    returnDocument: "after",
     select: "savedPlaylists",
   });
   if (!updated) return { status: 404, body: { message: "User not found" } };
@@ -221,7 +221,7 @@ async function toggleFollowArtist({ artistName, userId, followed }) {
     : { $pull: { followedArtists: artistName } };
 
   const updated = await userModel.findByIdAndUpdate(userId, update, {
-    new: true,
+    returnDocument: "after",
     select: "followedArtists",
   });
   if (!updated) return { status: 404, body: { message: "User not found" } };

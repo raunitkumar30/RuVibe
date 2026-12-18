@@ -13,7 +13,7 @@ async function acquireSyncLock(owner = `pid_${process.pid}`) {
         $or: [{ lockedUntil: { $lte: now } }, { lockedUntil: { $exists: false } }],
       },
       { $set: { lockedUntil, owner } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: "after" }
     );
     return Boolean(lock);
   } catch (err) {

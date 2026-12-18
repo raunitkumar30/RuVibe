@@ -71,7 +71,7 @@ async function seedCatalogIfColdStart() {
                   lastSyncedAt: new Date(),
                 },
               },
-              { upsert: true, new: true, setDefaultsOnInsert: true }
+              { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
             );
             seeded += 1;
           })
@@ -128,7 +128,7 @@ async function seedCatalogIfColdStart() {
                 moods: { $each: moods },
               },
             },
-            { upsert: true, new: true, setDefaultsOnInsert: true }
+            { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
           );
           seeded += 1;
           collectionSeeded += 1;

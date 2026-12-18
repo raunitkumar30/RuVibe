@@ -47,7 +47,7 @@ async function updatePlaylist({ id, userId, updates }) {
   const playlist = await playlistModel.findOneAndUpdate(
     { _id: id, user: userId, isSystem: { $ne: true } },
     { $set: updates },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!playlist) {
     return { status: 404, body: { message: "Playlist not found or unauthorized" } };
@@ -132,7 +132,7 @@ async function addMusicToPlaylist({ id, userId, payload }) {
           genre: String(genre || "Pop").slice(0, 50),
         },
       },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+      { returnDocument: "after", upsert: true, setDefaultsOnInsert: true }
     );
     targetMusicId = savedMusic._id;
   }
@@ -163,7 +163,7 @@ async function removeMusicFromPlaylist({ id, musicId, userId }) {
   const playlist = await playlistModel.findOneAndUpdate(
     { _id: id, user: userId, isSystem: { $ne: true } },
     { $pull: { musics: musicId } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!playlist) {
     return { status: 404, body: { message: "Playlist not found or unauthorized" } };

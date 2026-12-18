@@ -5,7 +5,9 @@ const { seedCatalogIfColdStart } = require("./coldStart.service");
 const { CURATED_DEFS, runCurationAggregation } = require("./engagementRanking.service");
 
 const SYNC_INTERVAL_MS = 48 * 60 * 60 * 1000; // 48 hours
+const FAILED_SYNC_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes cooldown after failed background sync
 let syncInFlight = null;
+let lastBackgroundAttemptAt = 0;
 
 async function syncAllCuratedPlaylists() {
   if (syncInFlight) return syncInFlight;
@@ -63,7 +65,7 @@ async function syncAllCuratedPlaylists() {
                   musics: ids,
                 },
               },
-              { upsert: true, new: true }
+              { upsert: true, returnDocument: "after" }
             );
             successCount += 1;
           } else {
@@ -132,6 +134,10 @@ function triggerStaleRefresh(playlists) {
     });
 
   if (isStale) {
+    if (syncInFlight || now - lastBackgroundAttemptAt < FAILED_SYNC_COOLDOWN_MS) {
+      return;
+    }
+    lastBackgroundAttemptAt = now;
     syncAllCuratedPlaylists().catch((err) =>
       console.warn("Background curated playlist sync failed:", err.message)
     );

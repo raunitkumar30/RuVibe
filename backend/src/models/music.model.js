@@ -133,7 +133,13 @@ const musicSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-musicSchema.index({ title: "text", genre: "text" });
+musicSchema.index(
+  { title: "text", genre: "text" },
+  {
+    default_language: "none",
+    language_override: "searchLanguage",
+  }
+);
 musicSchema.index(
   { source: 1, providerTrackId: 1 },
   {

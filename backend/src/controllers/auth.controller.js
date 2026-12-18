@@ -370,7 +370,7 @@ async function updatePreferences(req, res) {
     const user = await userModel.findByIdAndUpdate(
       req.user.id,
       { $set: updates },
-      { new: true, select: "preferences" }
+      { returnDocument: "after", select: "preferences" }
     );
     if (!user) {
       return res.status(404).json({ message: "User not found" });

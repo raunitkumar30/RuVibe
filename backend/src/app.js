@@ -19,11 +19,28 @@ app.use(
   })
 );
 
-// 2. Dynamic CORS (Supports local dev + production domain from .env)
-const allowedOrigin = process.env.FRONTEND_URL || "http://localhost:5173";
+// 2. Dynamic CORS (Supports local dev + comma-separated production domains from .env; never wildcard *)
+const rawOrigins = process.env.FRONTEND_URL || "http://localhost:5173";
+const allowedOrigins = new Set(
+  rawOrigins
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter((o) => o && o !== "*")
+);
+if (process.env.NODE_ENV === "production") {
+  allowedOrigins.add("https://ruvibe.vercel.app");
+}
+
 app.use(
   cors({
-    origin: allowedOrigin,
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      const normalized = origin.replace(/\/+$/, "");
+      if (allowedOrigins.has(normalized)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS origin not allowed: ${origin}`));
+    },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],

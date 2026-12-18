@@ -20,12 +20,23 @@ if (missingEnv.length > 0) {
 
 const app = require("./src/app");
 const connectDB = require("./src/db/db");
-const { startCuratedScheduler } = require("./src/schedulers/catalogSync.scheduler");
+const { startCuratedScheduler, stopCuratedScheduler } = require("./src/schedulers/catalogSync.scheduler");
 
 connectDB();
 startCuratedScheduler();
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
+});
+
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled Promise Rejection:", reason);
+});
+
+process.on("SIGTERM", () => {
+  stopCuratedScheduler();
+  server.close(() => {
+    process.exit(0);
+  });
 });

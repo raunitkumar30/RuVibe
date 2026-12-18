@@ -169,7 +169,7 @@ async function generateAiPlaylist({ userId, mood, genres, languages, name, saveT
           genre: String(t.genre || genres[0] || "Music").slice(0, 50),
         },
       },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+      { returnDocument: "after", upsert: true, setDefaultsOnInsert: true }
     );
     savedIds.push(doc._id);
     if (!coverArt && doc.coverArt) coverArt = doc.coverArt;
