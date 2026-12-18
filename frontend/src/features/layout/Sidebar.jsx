@@ -4,6 +4,7 @@ import { useUiStore } from "../../stores/ui.store";
 import { useMe } from "../../hooks/useAuth";
 import { ARTIST_NAV_ITEM, LIBRARY_NAV_ITEMS, PRIMARY_NAV_ITEMS } from "./navConfig";
 import { ThemeToggle } from "../../components/ui/ThemeToggle";
+import { RuVibeLogo } from "../../components/ui/RuVibeLogo";
 
 function NavSection({ items, collapsed, onNavigate }) {
   return (
@@ -74,7 +75,10 @@ export function Sidebar() {
         >
           <aside className="flex h-full w-64 flex-col bg-[var(--bg-sidebar)] p-4 shadow-xl">
             <div className="mb-5 flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-              <span className="text-base font-bold text-[var(--text-primary)]">RuVibe</span>
+              <div className="flex items-center gap-2">
+                <RuVibeLogo className="h-7 w-7 rounded-[6px]" />
+                <span className="text-base font-bold text-[var(--text-primary)]">RuVibe</span>
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}

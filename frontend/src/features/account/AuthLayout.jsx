@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { RuVibeLogo } from "../../components/ui/RuVibeLogo";
 
 export const AUTH_INPUT_CLASS =
   "mt-1.5 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none";
@@ -11,9 +12,7 @@ export function AuthLayout({ title, subtitle, children }) {
           to="/"
           className="mb-6 inline-flex items-center gap-2 text-lg font-bold text-[var(--text-primary)]"
         >
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-sm font-bold text-[var(--accent-on-primary)]">
-            R
-          </span>
+          <RuVibeLogo className="h-8 w-8 rounded-lg" />
           RuVibe
         </Link>
         <h1 className="text-2xl font-bold text-[var(--text-primary)]">{title}</h1>

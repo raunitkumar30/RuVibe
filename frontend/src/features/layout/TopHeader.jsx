@@ -18,6 +18,7 @@ import { useUiStore } from "../../stores/ui.store";
 import { useLogout, useMe } from "../../hooks/useAuth";
 import { PreferencesQuestionnaireModal } from "../../components/shared/PreferencesQuestionnaireModal";
 import { ThemeToggle } from "../../components/ui/ThemeToggle";
+import { RuVibeLogo } from "../../components/ui/RuVibeLogo";
 
 export function TopHeader() {
   const navigate = useNavigate();
@@ -124,9 +125,7 @@ export function TopHeader() {
         </button>
 
         <Link to="/" className="flex items-center gap-2.5">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--accent-primary)] text-sm font-bold text-[var(--accent-on-primary)]">
-            R
-          </span>
+          <RuVibeLogo className="h-8 w-8 rounded-[8px]" />
           <span className="text-lg font-bold tracking-tight text-[var(--text-primary)]">RuVibe</span>
         </Link>
       </div>
