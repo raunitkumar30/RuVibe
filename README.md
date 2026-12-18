@@ -1,7 +1,7 @@
 # 🎵 RuVibe — Full-Stack Music & Audio Streaming Platform
 
 <p align="center">
-  <img src="./frontend/public/favicon.svg" alt="RuVibe Logo" width="80" height="80" />
+  <img src="./frontend/public/apple-touch-icon.png" alt="RuVibe Logo" width="80" height="80" />
 </p>
 
 <p align="center">
