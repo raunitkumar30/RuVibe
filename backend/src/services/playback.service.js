@@ -1,3 +1,5 @@
+const itunes = require("../providers/itunes.provider");
+const { trackIdentity, storedIdentity } = require("../utils/trackIdentity");
 const musicModel = require("../models/music.model");
 const userModel = require("../models/user.model");
 const musicApiService = require("./musicApi.service");
@@ -36,6 +38,13 @@ async function recordDailyEngagement(musicId, field, delta = 1) {
   }
 }
 
+async function lookup({ source, providerTrackId }) {
+  if (!providerTrackId) return null;
+  return source === "itunes"
+    ? itunes.lookupPreview(providerTrackId)
+    : musicApiService.getTrackById(providerTrackId);
+}
+
 async function resolvePlayback(id) {
   if (isObjectId(id)) {
     const doc = await musicModel.findById(id);
@@ -61,8 +70,8 @@ async function resolvePlayback(id) {
       };
     }
 
-    if (obj.source === "jiosaavn" && obj.providerTrackId) {
-      const fresh = await musicApiService.getTrackById?.(obj.providerTrackId);
+    if (["jiosaavn", "itunes"].includes(obj.source) && obj.providerTrackId) {
+      const fresh = await lookup(storedIdentity(obj));
       if (!fresh?.uri) {
         return {
           status: 404,
@@ -99,8 +108,11 @@ async function resolvePlayback(id) {
     };
   }
 
-  const cleanId = id.replace(/^(global_|chart_|jiosaavn_)/, "");
-  const track = await musicApiService.getTrackById?.(cleanId);
+  const identity = trackIdentity({ musicId: id });
+  if (!identity.providerTrackId) {
+    return { status: 400, body: { message: "Missing provider ID", isPlayable: false } };
+  }
+  const track = await lookup(identity);
   if (!track?.uri) {
     return {
       status: 404,

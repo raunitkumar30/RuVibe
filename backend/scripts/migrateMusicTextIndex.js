@@ -17,12 +17,14 @@ function needsTextIndexMigration(index) {
 }
 
 function buildTextKeyFromIndex(index) {
-  if (index?.weights && typeof index.weights === "object") {
-    const keySpec = {};
-    for (const field of Object.keys(index.weights)) {
-      keySpec[field] = "text";
-    }
-    return keySpec;
+  // Never turn a custom compound or partial index into a plain text index.
+  const fields = Object.keys(index.weights || {}).sort().join(",");
+  const compound = Object.keys(index.key || {}).some(
+    (key) => !["_fts", "_ftsx", "title", "genre"].includes(key)
+  );
+  if (fields !== "genre,title" || compound || index.partialFilterExpression ||
+      index.collation || index.hidden || index.unique || index.storageEngine) {
+    throw new Error("Unexpected music text index. Inspect its definition manually before migration.");
   }
   return { title: "text", genre: "text" };
 }
@@ -94,7 +96,17 @@ async function migrateMusicTextIndex(collection, { execute = false, logger = con
   logger.log(JSON.stringify(rollbackIndex, null, 2));
 
   await collection.dropIndex(conflicting.name);
-  await collection.createIndex(keySpec, newOptions);
+  try {
+    await collection.createIndex(keySpec, newOptions);
+  } catch (failure) {
+    const { key, ...previousOptions } = rollbackIndex;
+    try {
+      await collection.createIndex(key, previousOptions);
+    } catch (rollbackFailure) {
+      throw new AggregateError([failure, rollbackFailure], "Index migration and rollback failed. Inspect musics indexes.");
+    }
+    throw failure;
+  }
 
   logger.log(`[migrateMusicTextIndex] Successfully recreated text index "${conflicting.name}".`);
   return {
@@ -117,6 +129,7 @@ async function main() {
 
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
   try {
+    console.log("Target database:", mongoose.connection.name, "Collection: musics", execute ? "EXECUTE" : "DRY RUN");
     const collection = mongoose.connection.collection("musics");
     await migrateMusicTextIndex(collection, { execute });
   } finally {

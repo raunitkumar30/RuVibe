@@ -16,7 +16,7 @@ const musicSchema = new mongoose.Schema(
     },
     source: {
       type: String,
-      enum: ["upload", "jiosaavn", "legacy"],
+      enum: ["upload", "jiosaavn", "itunes", "legacy"],
       default: "legacy",
     },
     providerTrackId: {

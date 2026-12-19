@@ -28,7 +28,10 @@ async function searchPreviewTracks(query, limit = 15, page = 1, budget) {
         ? item.artworkUrl100.replace("100x100bb", "600x600bb")
         : DEFAULT_ART;
       return {
-        _id: `global_${item.trackId}`,
+        _id: `itunes_${item.trackId}`,
+        source: "itunes",
+        providerTrackId: String(item.trackId),
+        playbackType: "preview",
         title: item.trackName,
         artist: item.artistName,
         album: item.collectionName || "Single",
@@ -64,7 +67,10 @@ async function searchArtistPreviewTracks(cleanArtist, limit = 30, page = 1) {
     return (itunesRes.data?.results || [])
       .filter((item) => item.previewUrl && matchesArtistName(item.artistName, cleanArtist))
       .map((item) => ({
-        _id: `global_${item.trackId}`,
+        _id: `itunes_${item.trackId}`,
+        source: "itunes",
+        providerTrackId: String(item.trackId),
+        playbackType: "preview",
         title: item.trackName,
         artist: item.artistName,
         album: item.collectionName || "Single",
@@ -72,7 +78,8 @@ async function searchArtistPreviewTracks(cleanArtist, limit = 30, page = 1) {
           ? item.artworkUrl100.replace("100x100bb", "600x600bb")
           : "https://via.placeholder.com/600",
         uri: item.previewUrl,
-        duration: Math.round((item.trackTimeMillis || 30000) / 1000),
+        duration: 30,
+        isPreview: true,
         genre: item.primaryGenreName || "Music",
         isExternal: true,
       }));
@@ -123,7 +130,22 @@ async function searchPodcasts(query = "trending podcast", limit = 20) {
   }
 }
 
+async function lookupPreview(id) {
+  if (!getItunesUrl() || !/^\d+$/.test(id)) return null;
+  const url = new URL("/lookup", getItunesUrl());
+  const { data } = await axios.get(url.href, { params: { id }, timeout: 5000 });
+  const item = data?.results?.find((row) => String(row.trackId) === id);
+  if (!item?.previewUrl) return null;
+  return {
+    _id: `itunes_${id}`, source: "itunes", providerTrackId: id,
+    title: item.trackName, artist: item.artistName, album: item.collectionName,
+    coverArt: item.artworkUrl100, uri: item.previewUrl, duration: 30,
+    isPreview: true, playbackType: "preview", isPlayable: true,
+  };
+}
+
 module.exports = {
+  lookupPreview,
   searchPreviewTracks,
   searchArtistPreviewTracks,
   searchPodcasts,

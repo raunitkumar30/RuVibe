@@ -1,3 +1,4 @@
+const { trackIdentity } = require("../utils/trackIdentity");
 const axios = require("axios");
 const musicModel = require("../models/music.model");
 const musicApiService = require("./musicApi.service");
@@ -46,10 +47,8 @@ async function seedCatalogIfColdStart() {
               .catch(() => []);
             const best = pickBestMatch(candidates, r.track_name, r.artist_name);
             if (!best?.uri) return;
-            const providerId =
-              best.providerTrackId ||
-              String(best._id || "").replace(/^(global_|chart_|jiosaavn_)/, "");
-            if (!providerId) return;
+            const { source, providerTrackId: providerId } = trackIdentity(best);
+            if (!providerId || source !== "jiosaavn") return;
             const meta = classifyTrackMetadata(best);
             await musicModel.findOneAndUpdate(
               { source: "jiosaavn", providerTrackId: providerId },
@@ -98,10 +97,8 @@ async function seedCatalogIfColdStart() {
         );
         for (const item of results) {
           if (!item?.uri || item.isPreview) continue;
-          const providerId =
-            item.providerTrackId ||
-            String(item._id || "").replace(/^(global_|chart_|jiosaavn_)/, "");
-          if (!providerId) continue;
+          const { source, providerTrackId: providerId } = trackIdentity(item);
+          if (!providerId || source !== "jiosaavn") continue;
 
           const { genres, moods, ...restMeta } = classifyTrackMetadata(item, def.seedTags);
           await musicModel.findOneAndUpdate(

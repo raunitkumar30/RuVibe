@@ -1,3 +1,4 @@
+const { trackIdentity } = require("../utils/trackIdentity");
 const musicModel = require("../models/music.model");
 const playlistModel = require("../models/playlist.model");
 const userModel = require("../models/user.model");
@@ -152,14 +153,14 @@ async function generateAiPlaylist({ userId, mood, genres, languages, name, saveT
   const savedIds = [];
   let coverArt = "";
   for (const t of finalTracks) {
-    const providerId = String(t._id || "").replace(/^(global_|chart_|jiosaavn_)/, "");
+    const { source, providerTrackId: providerId } = trackIdentity(t);
     const doc = await musicModel.findOneAndUpdate(
-      providerId ? { source: "jiosaavn", providerTrackId: providerId } : { uri: t.uri },
+      providerId ? { source, providerTrackId: providerId } : { uri: t.uri },
       {
         $setOnInsert: {
           title: String(t.title || "Unknown Title").slice(0, 200),
           uri: String(t.uri || ""),
-          source: "jiosaavn",
+          source,
           providerTrackId: providerId || undefined,
           playbackType: t.isPreview ? "preview" : "full",
           artistName: String(t.artist || "Artist").slice(0, 100),

@@ -596,7 +596,8 @@ async function fetchAlbumDetails(albumId) {
     if (!data || !data.title) return null;
 
     const songs = (data.songs || [])
-      .map((s, idx) => {
+      .map((s) => {
+        if (!s?.id) return null;
         const fullAudioUrl = decryptJioSaavnUrl(s.encrypted_media_url);
         if (!fullAudioUrl) return null;
 
@@ -607,7 +608,12 @@ async function fetchAlbumDetails(albumId) {
             : null;
 
         return {
-          _id: `album_song_${s.id || idx}`,
+          _id: `album_song_${s.id}`,
+          source: "jiosaavn",
+          providerTrackId: String(s.id),
+          albumId: `album_${data.albumid || cleanId}`,
+          playbackType: "full",
+          isPlayable: true,
           title: cleanHtml(s.song || s.title || "Track"),
           artist: cleanHtml(s.primary_artists || s.singers || data.primary_artists || "Artist"),
           album: cleanHtml(data.title || s.album || "Album"),

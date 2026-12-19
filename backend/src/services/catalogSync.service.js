@@ -124,13 +124,13 @@ async function syncAllCuratedPlaylists() {
   return syncInFlight;
 }
 
-function triggerStaleRefresh(playlists) {
+function triggerStaleRefresh(playlists, { completeCatalog = true } = {}) {
   const now = Date.now();
   const isStale =
-    playlists.length < CURATED_DEFS.length ||
+    (completeCatalog && CURATED_DEFS.some(({ slug }) => !playlists.some((p) => p.slug === slug))) ||
     playlists.some((p) => {
       if (p.nextSyncAt) return now >= new Date(p.nextSyncAt).getTime();
-      return !p.lastSyncedAt || now - new Date(p.lastSyncedAt).getTime() > SYNC_INTERVAL_MS;
+      return !p.lastSyncedAt || now - new Date(p.lastSyncedAt).getTime() >= SYNC_INTERVAL_MS;
     });
 
   if (isStale) {

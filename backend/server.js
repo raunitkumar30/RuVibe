@@ -22,12 +22,19 @@ const app = require("./src/app");
 const connectDB = require("./src/db/db");
 const { startCuratedScheduler, stopCuratedScheduler } = require("./src/schedulers/catalogSync.scheduler");
 
-connectDB();
-startCuratedScheduler();
+let server;
+async function start() {
+  await connectDB();
+  const port = process.env.PORT || 3000;
+  server = app.listen(port, () => {
+    console.log(`Server is running on port ${port}`);
+    startCuratedScheduler();
+  });
+}
 
-const PORT = process.env.PORT || 3000;
-const server = app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
+start().catch((error) => {
+  console.error("Backend startup failed:", error.name, error.code || "");
+  process.exit(1);
 });
 
 process.on("unhandledRejection", (reason) => {
@@ -36,6 +43,7 @@ process.on("unhandledRejection", (reason) => {
 
 process.on("SIGTERM", () => {
   stopCuratedScheduler();
+  if (!server) return process.exit(0);
   server.close(() => {
     process.exit(0);
   });

@@ -1,3 +1,4 @@
+const { trackIdentity } = require("../utils/trackIdentity");
 const playlistModel = require("../models/playlist.model");
 const musicModel = require("../models/music.model");
 const { isObjectId } = require("../utils/sanitization");
@@ -82,7 +83,7 @@ async function deletePlaylist({ id, userId }) {
 }
 
 async function addMusicToPlaylist({ id, userId, payload }) {
-  const { musicId, title, artist, uri, coverArt, duration, genre, source, providerTrackId } = payload;
+  const { musicId, title, artist, uri, coverArt, duration, genre } = payload;
 
   const playlist = await playlistModel.findOne({
     _id: id,
@@ -96,9 +97,10 @@ async function addMusicToPlaylist({ id, userId, payload }) {
   let targetMusicId = isObjectId(musicId) ? musicId : null;
 
   if (!targetMusicId) {
-    const cleanProviderId =
-      providerTrackId ||
-      String(musicId || "").replace(/^(global_|chart_|jiosaavn_)/, "");
+    const { source: provider, providerTrackId: cleanProviderId } = trackIdentity(payload);
+    if (provider === "itunes" && !/^\d+$/.test(cleanProviderId)) {
+      return { status: 400, body: { message: "Invalid preview ID" } };
+    }
 
     if (!cleanProviderId && !uri) {
       return { status: 400, body: { message: "Valid musicId or track details are required" } };
@@ -110,7 +112,7 @@ async function addMusicToPlaylist({ id, userId, payload }) {
         : artist || "Artist";
 
     const filter = cleanProviderId
-      ? { source: source || "jiosaavn", providerTrackId: cleanProviderId }
+      ? { source: provider, providerTrackId: cleanProviderId }
       : { uri };
 
     const savedMusic = await musicModel.findOneAndUpdate(
@@ -119,9 +121,9 @@ async function addMusicToPlaylist({ id, userId, payload }) {
         $setOnInsert: {
           title: String(title || "Unknown Title").slice(0, 200),
           uri: String(uri || ""),
-          source: source || "jiosaavn",
+          source: provider,
           providerTrackId: cleanProviderId || undefined,
-          playbackType: uri ? "full" : "unavailable",
+          playbackType: provider === "itunes" ? "preview" : uri ? "full" : "unavailable",
           artist: null,
           artistName: String(cleanArtist).slice(0, 100),
           isUploaded: false,
@@ -195,7 +197,7 @@ async function getDiscoverPlaylistBySlug(slugOrId) {
   if (!playlist) {
     return { status: 404, body: { message: "Curated playlist not found" } };
   }
-  triggerStaleRefresh([playlist]);
+  triggerStaleRefresh([playlist], { completeCatalog: false });
   return {
     status: 200,
     body: {
