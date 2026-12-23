@@ -58,7 +58,7 @@ const router = express.Router();
 // Public Endpoints
 router.get("/", asyncHandler(musicController.getAllMusics));
 router.get("/top-artists", asyncHandler(artistController.getTopArtists));
-router.get("/search", asyncHandler(musicController.searchMusic));
+router.get("/search", authMiddleware.optionalAuth, asyncHandler(musicController.searchMusic));
 router.get("/podcasts", asyncHandler(podcastController.searchPodcasts));
 router.get("/radio-stations", asyncHandler(radioController.getRadioStations));
 router.get("/lyrics", asyncHandler(musicController.getLyrics));

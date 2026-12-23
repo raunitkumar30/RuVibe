@@ -125,7 +125,7 @@ export function ExplorePage() {
           <h2 id="curated-heading" className="text-lg font-semibold text-[var(--text-primary)]">
             Discover your next favourite
           </h2>
-          <Link to="/music" className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+          <Link to="/playlists" className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
             See all →
           </Link>
         </div>
@@ -144,7 +144,7 @@ export function ExplorePage() {
             description="Playlists will appear here once catalog sync completes."
           />
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="flex gap-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {filteredPlaylists.map((playlist) => {
               const count = playlist.trackCount ?? playlist.musics?.length ?? 0;
               const canPlay =
@@ -153,6 +153,7 @@ export function ExplorePage() {
               return (
                 <MediaCard
                   key={playlist._id || playlist.slug}
+                  className="w-[164px] shrink-0 sm:w-[184px]"
                   title={playlist.name}
                   subtitle={count > 0 ? `Curated playlist · ${count} tracks` : "Curated playlist"}
                   coverArt={playlist.coverArt || playlist.musics?.[0]?.coverArt}

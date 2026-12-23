@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ChevronDown,
@@ -19,9 +19,13 @@ import { useLogout, useMe } from "../../hooks/useAuth";
 import { PreferencesQuestionnaireModal } from "../../components/shared/PreferencesQuestionnaireModal";
 import { ThemeToggle } from "../../components/ui/ThemeToggle";
 import { RuVibeLogo } from "../../components/ui/RuVibeLogo";
+import { SearchDropdown } from "../search/SearchDropdown";
+import { addRecentSearch } from "../../utils/recentSearches";
 
 export function TopHeader() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { data: user, isLoading } = useMe();
   const logoutMutation = useLogout();
   const isSidebarCollapsed = useUiStore((s) => s.isSidebarCollapsed);
@@ -30,10 +34,63 @@ export function TopHeader() {
   const isMobileSearchActive = useUiStore((s) => s.isMobileSearchActive);
   const setMobileSearchActive = useUiStore((s) => s.setMobileSearchActive);
 
-  const [searchTerm, setSearchTerm] = useState("");
+  const isOnSearchPage = location.pathname === "/search";
+  const urlQuery = isOnSearchPage ? searchParams.get("q") || "" : "";
+
+  const [searchTerm, setSearchTerm] = useState(urlQuery);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [menuOpen, setMenuOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const menuRef = useRef(null);
+  const searchContainerRef = useRef(null);
+  const mobileSearchContainerRef = useRef(null);
+  const dropdownActionsRef = useRef([]);
+  const lastSyncedUrlRef = useRef(urlQuery);
+
+  // Sync navbar input with URL ?q= on /search (including browser Back/Forward)
+  useEffect(() => {
+    if (!isOnSearchPage) return;
+    if (urlQuery !== lastSyncedUrlRef.current) {
+      lastSyncedUrlRef.current = urlQuery;
+      setSearchTerm(urlQuery);
+    }
+  }, [isOnSearchPage, urlQuery]);
+
+  // Live-sync /search?q= when typing while already on /search
+  useEffect(() => {
+    if (!isOnSearchPage) return;
+    const trimmed = searchTerm.trim();
+    if (trimmed === urlQuery.trim()) return;
+
+    const timer = window.setTimeout(() => {
+      lastSyncedUrlRef.current = trimmed;
+      if (trimmed) {
+        setSearchParams({ q: trimmed }, { replace: true });
+      } else {
+        setSearchParams({}, { replace: true });
+      }
+    }, 300);
+
+    return () => window.clearTimeout(timer);
+  }, [isOnSearchPage, searchTerm, urlQuery, setSearchParams]);
+
+  // Close search dropdown on outside click
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const handleClickOutside = (e) => {
+      const inDesktop =
+        searchContainerRef.current && searchContainerRef.current.contains(e.target);
+      const inMobile =
+        mobileSearchContainerRef.current && mobileSearchContainerRef.current.contains(e.target);
+      if (!inDesktop && !inMobile) {
+        setDropdownOpen(false);
+        setActiveIndex(-1);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [dropdownOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -57,16 +114,60 @@ export function TopHeader() {
     e.preventDefault();
     const q = searchTerm.trim();
     if (!q) return;
+    addRecentSearch(q);
+    lastSyncedUrlRef.current = q;
+    setDropdownOpen(false);
+    setActiveIndex(-1);
     setMobileSearchActive(false);
     navigate(`/search?q=${encodeURIComponent(q)}`);
   };
 
+  const handleClearSearch = () => {
+    setSearchTerm("");
+    setActiveIndex(-1);
+    if (isOnSearchPage) {
+      lastSyncedUrlRef.current = "";
+      setSearchParams({}, { replace: true });
+    }
+  };
+
+  const handleSearchKeyDown = (e) => {
+    const actions = dropdownActionsRef.current || [];
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!dropdownOpen) setDropdownOpen(true);
+      if (actions.length > 0) {
+        setActiveIndex((prev) => (prev + 1) % actions.length);
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!dropdownOpen) setDropdownOpen(true);
+      if (actions.length > 0) {
+        setActiveIndex((prev) => (prev <= 0 ? actions.length - 1 : prev - 1));
+      }
+    } else if (e.key === "Enter") {
+      if (dropdownOpen && activeIndex >= 0 && actions[activeIndex]) {
+        e.preventDefault();
+        actions[activeIndex].run();
+      }
+    } else if (e.key === "Escape") {
+      setDropdownOpen(false);
+      setActiveIndex(-1);
+    }
+  };
+
   if (isMobileSearchActive) {
     return (
-      <header className="z-30 flex h-[72px] shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 md:hidden">
+      <header
+        ref={mobileSearchContainerRef}
+        className="relative z-30 flex h-[72px] shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 md:hidden"
+      >
         <button
           type="button"
-          onClick={() => setMobileSearchActive(false)}
+          onClick={() => {
+            setDropdownOpen(false);
+            setMobileSearchActive(false);
+          }}
           aria-label="Close search"
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
         >
@@ -79,15 +180,26 @@ export function TopHeader() {
             type="search"
             autoFocus
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onFocus={() => {
+              setDropdownOpen(true);
+              setActiveIndex(-1);
+            }}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setDropdownOpen(true);
+              setActiveIndex(-1);
+            }}
+            onKeyDown={handleSearchKeyDown}
             placeholder="Search songs, albums, artists..."
             aria-label="Search music"
-            className="h-[42px] w-full rounded-[9px] border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+            aria-expanded={dropdownOpen}
+            aria-autocomplete="list"
+            className="h-[42px] w-full appearance-none rounded-[9px] border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
           />
           {searchTerm ? (
             <button
               type="button"
-              onClick={() => setSearchTerm("")}
+              onClick={handleClearSearch}
               aria-label="Clear search"
               className="absolute right-2 rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--bg-skeleton)] hover:text-[var(--text-primary)]"
             >
@@ -95,6 +207,23 @@ export function TopHeader() {
             </button>
           ) : null}
         </form>
+
+        <SearchDropdown
+          open={dropdownOpen}
+          query={searchTerm}
+          onClose={() => {
+            setDropdownOpen(false);
+            setActiveIndex(-1);
+          }}
+          onSelectQuery={(q) => {
+            lastSyncedUrlRef.current = q;
+            setSearchTerm(q);
+            setActiveIndex(-1);
+          }}
+          activeIndex={activeIndex}
+          actionsRef={dropdownActionsRef}
+          isMobile
+        />
       </header>
     );
   }
@@ -131,6 +260,7 @@ export function TopHeader() {
       </div>
 
       <form
+        ref={searchContainerRef}
         onSubmit={handleSearchSubmit}
         className="relative hidden max-w-[512px] flex-1 md:block"
       >
@@ -138,21 +268,48 @@ export function TopHeader() {
         <input
           type="search"
           value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
+          onFocus={() => {
+            setDropdownOpen(true);
+            setActiveIndex(-1);
+          }}
+          onChange={(e) => {
+            setSearchTerm(e.target.value);
+            setDropdownOpen(true);
+            setActiveIndex(-1);
+          }}
+          onKeyDown={handleSearchKeyDown}
           placeholder="Search songs, albums, artists"
           aria-label="Search songs, albums, artists"
-          className="h-[42px] w-full rounded-[9px] border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] pl-10 pr-9 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+          aria-expanded={dropdownOpen}
+          aria-autocomplete="list"
+          className="h-[42px] w-full appearance-none rounded-[9px] border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] pl-10 pr-9 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
         />
         {searchTerm ? (
           <button
             type="button"
-            onClick={() => setSearchTerm("")}
+            onClick={handleClearSearch}
             aria-label="Clear search"
             className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--bg-skeleton)] hover:text-[var(--text-primary)]"
           >
             <X className="h-4 w-4" />
           </button>
         ) : null}
+
+        <SearchDropdown
+          open={dropdownOpen}
+          query={searchTerm}
+          onClose={() => {
+            setDropdownOpen(false);
+            setActiveIndex(-1);
+          }}
+          onSelectQuery={(q) => {
+            lastSyncedUrlRef.current = q;
+            setSearchTerm(q);
+            setActiveIndex(-1);
+          }}
+          activeIndex={activeIndex}
+          actionsRef={dropdownActionsRef}
+        />
       </form>
 
       <div className="flex items-center gap-2">
@@ -162,7 +319,10 @@ export function TopHeader() {
 
         <button
           type="button"
-          onClick={() => setMobileSearchActive(true)}
+          onClick={() => {
+            setMobileSearchActive(true);
+            setDropdownOpen(true);
+          }}
           aria-label="Open search"
           className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] md:hidden"
         >

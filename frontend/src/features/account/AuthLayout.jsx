@@ -28,6 +28,8 @@ export function AuthAlert({ variant = "error", message }) {
   const styles =
     variant === "success"
       ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+      : variant === "info"
+      ? "border-[var(--border-strong)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)]"
       : "border-red-300 bg-red-50 text-red-700";
 
   return <div className={`rounded-lg border px-3 py-2 text-xs ${styles}`}>{message}</div>;

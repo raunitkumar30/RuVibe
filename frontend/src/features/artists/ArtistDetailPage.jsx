@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Play, UserCheck, UserPlus } from "lucide-react";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
@@ -21,7 +21,11 @@ const FALLBACK_AVATAR =
 export function ArtistDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const decodedId = decodeURIComponent(id || "");
+  const stateArtist = location.state?.artist || null;
+  const queryArtistName = searchParams.get("name") || "";
 
   const { data: user } = useMe();
   const { data: topArtists = [] } = useTopArtists();
@@ -43,7 +47,12 @@ export function ArtistDetailPage() {
     );
   }, [topArtists, decodedId]);
 
-  const artistName = matchedArtist?.name || matchedArtist?.username || decodedId;
+  const artistName =
+    stateArtist?.name ||
+    matchedArtist?.name ||
+    matchedArtist?.username ||
+    queryArtistName ||
+    decodedId;
   const { data: searchData, isLoading } = useSearchCatalog(artistName, 1);
 
   const tracks = searchData?.tracks || [];
@@ -72,6 +81,8 @@ export function ArtistDetailPage() {
       <div className="flex flex-col gap-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-6 sm:flex-row sm:items-center">
         <img
           src={
+            stateArtist?.avatar ||
+            stateArtist?.thumbnail ||
             matchedArtist?.avatar ||
             matchedArtist?.image ||
             matchedArtist?.coverArt ||

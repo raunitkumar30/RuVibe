@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ExplorePage } from "../features/explore/ExplorePage";
 import { SearchPage } from "../features/search/SearchPage";
+import { TopHeader } from "../features/layout/TopHeader";
 import { MusicPage } from "../features/music/MusicPage";
 import { authApi } from "../api/auth.api";
 import { discoveryApi } from "../api/discovery.api";
@@ -77,30 +78,58 @@ describe("F5 Explore, Search & Music", () => {
     expect(usePlayerStore.getState().currentTrack._id).toBe("t1");
   });
 
-  it("2. SearchPage runs debounced catalog search and stores recent searches", async () => {
-    const searchSpy = vi.spyOn(catalogApi, "search").mockResolvedValue({
-      musics: [
-        {
-          _id: "s1",
-          title: "Tum Hi Ho",
-          artist: "Arijit Singh",
-          duration: 262,
-          uri: "https://cdn.example.com/tum.mp4",
-          isPlayable: true,
-        },
-      ],
-      artists: [],
-    });
+  it("2. Unified TopHeader + SearchPage runs debounced search, saves recent searches on submit, filters, paginates, and clears", async () => {
+    const searchSpy = vi
+      .spyOn(catalogApi, "search")
+      .mockResolvedValueOnce({
+        musics: [
+          {
+            _id: "s1",
+            title: "Tum Hi Ho",
+            artist: "Arijit Singh",
+            duration: 262,
+            uri: "https://cdn.example.com/tum.mp4",
+            isPlayable: true,
+          },
+        ],
+        artists: [{ id: "art1", name: "Arijit Singh" }],
+        albums: [{ _id: "alb1", title: "Aashiqui 2", artistName: "Arijit Singh" }],
+        playlists: [{ _id: "pl1", slug: "hot-hits-hindi", name: "Hot Hits Hindi", trackCount: 50 }],
+        hasMore: true,
+      })
+      .mockResolvedValueOnce({
+        musics: [
+          {
+            _id: "s2",
+            title: "Channa Mereya",
+            artist: "Arijit Singh",
+            duration: 289,
+            uri: "https://cdn.example.com/channa.mp4",
+            isPlayable: true,
+          },
+        ],
+        artists: [],
+        albums: [],
+        playlists: [],
+        hasMore: false,
+      });
 
     renderPage(
-      <Routes>
-        <Route path="/search" element={<SearchPage />} />
-      </Routes>,
+      <>
+        <TopHeader />
+        <Routes>
+          <Route path="/search" element={<SearchPage />} />
+        </Routes>
+      </>,
       ["/search"]
     );
 
-    const input = screen.getByLabelText("Search catalog");
-    fireEvent.change(input, { target: { value: "Arijit" } });
+    // Exactly one search input on SearchPage (no duplicate page-level search bar)
+    const inputs = screen.getAllByRole("searchbox");
+    expect(inputs).toHaveLength(1);
+
+    fireEvent.change(inputs[0], { target: { value: "Arijit" } });
+    fireEvent.submit(inputs[0].closest("form"));
 
     await waitFor(
       () => {
@@ -110,8 +139,25 @@ describe("F5 Explore, Search & Music", () => {
     );
 
     expect(await screen.findByText("Tum Hi Ho")).toBeInTheDocument();
+    expect(screen.getByText("Aashiqui 2")).toBeInTheDocument();
+    expect(screen.getByText("Hot Hits Hindi")).toBeInTheDocument();
+
     const recent = JSON.parse(localStorage.getItem("ruvibe-recent-searches") || "[]");
     expect(recent).toContain("Arijit");
+
+    // Pagination: Load more songs
+    const loadMoreBtn = screen.getByRole("button", { name: "Load more songs" });
+    fireEvent.click(loadMoreBtn);
+    expect(await screen.findByText("Channa Mereya")).toBeInTheDocument();
+
+    // Filter chips
+    fireEvent.click(screen.getByRole("tab", { name: "Albums" }));
+    expect(screen.getByText("Aashiqui 2")).toBeInTheDocument();
+    expect(screen.queryByText("Tum Hi Ho")).not.toBeInTheDocument();
+
+    // Clearing navbar search immediately clears results
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(await screen.findByText("Suggested searches")).toBeInTheDocument();
   });
 
   it("3. MusicPage filters by language and loads more pages", async () => {

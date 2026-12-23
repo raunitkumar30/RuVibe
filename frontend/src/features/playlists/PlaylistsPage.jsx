@@ -13,7 +13,11 @@ import { EmptyState } from "../../components/feedback/EmptyState";
 import { ErrorState } from "../../components/feedback/ErrorState";
 import { PlaylistContextMenu } from "../../components/shared/PlaylistContextMenu";
 import { useCreatePlaylist, useLibrary, useMyPlaylists } from "../../hooks/usePlaylists";
+import { useCuratedPlaylists } from "../../hooks/useDiscovery";
+import { useMe } from "../../hooks/useAuth";
 import { usePlayTrack } from "../../hooks/usePlayTrack";
+import { discoveryApi } from "../../api/discovery.api";
+import { normalizeTrack } from "../../utils/normalizeTrack";
 import { getApiErrorMessage } from "../../api/client";
 
 const createSchema = z.object({
@@ -28,6 +32,7 @@ export function PlaylistsPage() {
   const [sortBy, setSortBy] = useState("recent");
   const [menuPlaylist, setMenuPlaylist] = useState(null);
 
+  const { data: user } = useMe();
   const {
     data: myPlaylists = [],
     isLoading,
@@ -35,8 +40,25 @@ export function PlaylistsPage() {
     refetch,
   } = useMyPlaylists();
   const { data: libraryData } = useLibrary();
+  const { data: curatedPlaylists = [], isLoading: curatedLoading } = useCuratedPlaylists({
+    summary: true,
+  });
   const createMutation = useCreatePlaylist();
   const { handlePlayTrack } = usePlayTrack();
+
+  const handlePlayCurated = async (playlist) => {
+    let tracks = playlist.musics || [];
+    if (tracks.length === 0 && (playlist.slug || playlist._id)) {
+      const full = await discoveryApi.getCuratedPlaylistBySlug(playlist.slug || playlist._id);
+      tracks = Array.isArray(full?.musics)
+        ? full.musics.map(normalizeTrack).filter(Boolean)
+        : [];
+    }
+    const playable = tracks.filter((t) => t.isPlayable !== false);
+    if (playable.length > 0) {
+      handlePlayTrack(playable[0], playable);
+    }
+  };
 
   const {
     register,
@@ -70,6 +92,19 @@ export function PlaylistsPage() {
     return copy;
   }, [myPlaylists, sortBy]);
 
+  const handleOpenCreate = () => {
+    if (!user) {
+      navigate("/login", {
+        state: {
+          from: "/playlists",
+          message: "Sign in required to create a playlist.",
+        },
+      });
+      return;
+    }
+    setCreateOpen(true);
+  };
+
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -80,7 +115,7 @@ export function PlaylistsPage() {
           </p>
         </div>
 
-        <Button onClick={() => setCreateOpen(true)}>
+        <Button onClick={handleOpenCreate}>
           <Plus className="h-4 w-4" />
           New playlist
         </Button>
@@ -116,7 +151,7 @@ export function PlaylistsPage() {
             title="No playlists yet"
             description="Create a playlist to organize your favourite tracks."
             actionLabel="Create playlist"
-            onAction={() => setCreateOpen(true)}
+            onAction={handleOpenCreate}
           />
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -155,6 +190,41 @@ export function PlaylistsPage() {
               />
             ))}
           </div>
+        </section>
+      ) : null}
+
+      {curatedLoading || curatedPlaylists.length > 0 ? (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+            {user ? "Curated playlists" : "All curated playlists"}
+          </h2>
+          {curatedLoading ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <MediaCardSkeleton key={i} />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {curatedPlaylists.map((pl) => {
+                const count = pl.trackCount ?? pl.musics?.length ?? 0;
+                const canPlay =
+                  pl.musics?.some((t) => t.isPlayable !== false) ||
+                  (pl.musics?.length === 0 && count > 0);
+                return (
+                  <MediaCard
+                    key={pl._id || pl.slug}
+                    title={pl.name}
+                    subtitle={count > 0 ? `Curated playlist · ${count} tracks` : "Curated playlist"}
+                    coverArt={pl.coverArt || pl.musics?.[0]?.coverArt}
+                    coverImages={pl.coverImages}
+                    onClick={() => navigate(`/playlists/${pl.slug || pl._id}`)}
+                    onPlay={canPlay ? () => handlePlayCurated(pl) : undefined}
+                  />
+                );
+              })}
+            </div>
+          )}
         </section>
       ) : null}
 

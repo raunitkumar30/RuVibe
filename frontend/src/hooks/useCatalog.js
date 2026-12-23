@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { catalogApi } from "../api/catalog.api";
 import { queryKeys } from "../constants/queryKeys";
 import { normalizeTrack } from "../utils/normalizeTrack";
@@ -19,20 +19,58 @@ export function useCharts({ page = 1, limit = 15, language = "" } = {}) {
   });
 }
 
+function normalizeSearchResponse(data) {
+  const rawTracks = data.musics || data.tracks || data.results || [];
+  return {
+    tracks: rawTracks.map(normalizeTrack).filter(Boolean),
+    artists: Array.isArray(data.artists) ? data.artists : [],
+    albums: Array.isArray(data.albums) ? data.albums : [],
+    playlists: Array.isArray(data.playlists) ? data.playlists : [],
+    hasMore: Boolean(data.hasMore),
+  };
+}
+
 export function useSearchCatalog(query, page = 1) {
   const clean = String(query || "").trim();
   return useQuery({
     queryKey: queryKeys.catalog.search(clean, { page }),
     queryFn: async ({ signal }) => {
       const data = await catalogApi.search(clean, { page, limit: 20 }, signal);
-      const rawTracks = data.musics || data.tracks || data.results || [];
+      return normalizeSearchResponse(data);
+    },
+    enabled: clean.length >= 2,
+    staleTime: 2 * 60 * 1000,
+  });
+}
+
+export function useInfiniteSearchCatalog(query) {
+  const clean = String(query || "").trim();
+  const queryClient = useQueryClient();
+
+  return useInfiniteQuery({
+    queryKey: queryKeys.catalog.search(clean, { mode: "infinite" }),
+    initialPageParam: 1,
+    initialData: () => {
+      if (clean.length < 2) return undefined;
+      const cachedPage1 = queryClient.getQueryData(
+        queryKeys.catalog.search(clean, { page: 1 })
+      );
+      if (!cachedPage1) return undefined;
       return {
-        tracks: rawTracks.map(normalizeTrack).filter(Boolean),
-        artists: Array.isArray(data.artists) ? data.artists : [],
-        albums: Array.isArray(data.albums) ? data.albums : [],
-        hasMore: Boolean(data.hasMore),
+        pages: [cachedPage1],
+        pageParams: [1],
       };
     },
+    queryFn: async ({ pageParam = 1, signal }) => {
+      const data = await catalogApi.search(clean, { page: pageParam, limit: 20 }, signal);
+      const normalized = normalizeSearchResponse(data);
+      if (pageParam === 1) {
+        queryClient.setQueryData(queryKeys.catalog.search(clean, { page: 1 }), normalized);
+      }
+      return normalized;
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage?.hasMore ? allPages.length + 1 : undefined,
     enabled: clean.length >= 2,
     staleTime: 2 * 60 * 1000,
   });

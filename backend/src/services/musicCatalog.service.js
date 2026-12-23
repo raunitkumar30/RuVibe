@@ -1,5 +1,7 @@
+const mongoose = require("mongoose");
 const musicModel = require("../models/music.model");
 const albumModel = require("../models/album.model");
+const playlistModel = require("../models/playlist.model");
 const musicApiService = require("./musicApi.service");
 const { escapeRegex } = require("../utils/sanitization");
 const { dedupeTracks } = require("../utils/deduplicator");
@@ -191,39 +193,111 @@ async function getAlbumById(albumId) {
   };
 }
 
-async function searchMusic({ cleanQuery, artistOnly = false, page = 1, limit = 30 }) {
+function scoreTextMatch(value, query) {
+  const text = String(value || "").trim().toLowerCase();
+  const q = String(query || "").trim().toLowerCase();
+  if (!text || !q) return 0;
+  if (text === q) return 100;
+  if (text.startsWith(q)) return 65;
+  const wordRegex = new RegExp(`\\b${escapeRegex(q)}\\b`, "i");
+  if (wordRegex.test(text)) return 45;
+  if (text.includes(q)) return 20;
+  return 0;
+}
+
+function dedupeByKey(items, getKey) {
+  const seen = new Set();
+  const result = [];
+  for (const item of items) {
+    const key = getKey(item);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    result.push(item);
+  }
+  return result;
+}
+
+async function searchMusic({ cleanQuery, artistOnly = false, page = 1, limit = 30, userId = null }) {
   const safeRegex = new RegExp(escapeRegex(cleanQuery), "i");
+  const isFirstPage = page === 1;
 
   let upstreamFailed = false;
-  const [localMusics, globalMusics] = await Promise.all([
-    page === 1
-      ? musicModel
-          .find({
-            $or: [
-              { title: { $regex: safeRegex } },
-              { genre: { $regex: safeRegex } },
-              ...(artistOnly ? [{ artistName: { $regex: safeRegex } }] : []),
-            ],
-          })
-          .populate("artist", "username email role")
-          .limit(10)
-      : Promise.resolve([]),
-    (artistOnly
-      ? musicApiService.searchArtistTracks(cleanQuery, limit, page)
-      : musicApiService.searchGlobalTracks(cleanQuery, limit, page)
-    ).catch((err) => {
-      upstreamFailed = true;
-      console.warn("Upstream search error fallback:", err.message);
-      return [];
-    }),
-  ]);
+  const [localMusics, globalMusics, artistSearchRes, albumSearchRes, localAlbums, matchedPlaylists] =
+    await Promise.all([
+      isFirstPage
+        ? musicModel
+            .find({
+              $or: [
+                { title: { $regex: safeRegex } },
+                { genre: { $regex: safeRegex } },
+                { artistName: { $regex: safeRegex } },
+              ],
+            })
+            .populate("artist", "username email role")
+            .limit(12)
+        : Promise.resolve([]),
+      (artistOnly
+        ? musicApiService.searchArtistTracks(cleanQuery, limit, page)
+        : musicApiService.searchGlobalTracks(cleanQuery, limit, page)
+      ).catch((err) => {
+        upstreamFailed = true;
+        console.warn("Upstream search error fallback:", err.message);
+        return [];
+      }),
+      isFirstPage && !artistOnly
+        ? musicApiService.fetchTopArtists(1, 8, cleanQuery).catch(() => ({ artists: [] }))
+        : Promise.resolve({ artists: [] }),
+      isFirstPage && !artistOnly
+        ? musicApiService.fetchTopAlbums(1, 8, cleanQuery).catch(() => ({ albums: [] }))
+        : Promise.resolve({ albums: [] }),
+      isFirstPage && !artistOnly && mongoose.connection.readyState === 1
+        ? albumModel
+            .find({ title: { $regex: safeRegex } })
+            .populate("artist", "username email")
+            .limit(6)
+            .exec()
+            .catch(() => [])
+        : Promise.resolve([]),
+      isFirstPage && !artistOnly && mongoose.connection.readyState === 1
+        ? playlistModel
+            .find({
+              $and: [
+                {
+                  $or: [
+                    { name: { $regex: safeRegex } },
+                    { description: { $regex: safeRegex } },
+                  ],
+                },
+                {
+                  $or: [
+                    { isSystem: true },
+                    { source: "manual" },
+                    ...(userId ? [{ user: userId }] : []),
+                  ],
+                },
+              ],
+            })
+            .populate({
+              path: "musics",
+              select: "coverArt",
+              options: { limit: 4 },
+            })
+            .limit(8)
+            .exec()
+            .catch(() => [])
+        : Promise.resolve([]),
+    ]);
 
   const normalizedLocal = localMusics
     .map((track) => {
       const obj = track.toObject ? track.toObject() : track;
+      const artistId =
+        obj.artistId ||
+        (obj.artist?._id ? String(obj.artist._id) : undefined);
       return {
         ...obj,
         artist: obj.artistName || obj.artist,
+        ...(artistId ? { artistId } : {}),
       };
     })
     .filter((obj) => {
@@ -246,11 +320,88 @@ async function searchMusic({ cleanQuery, artistOnly = false, page = 1, limit = 3
         hasMore: false,
         totalResults: 0,
         musics: [],
+        artists: [],
+        albums: [],
+        playlists: [],
       },
     };
   }
 
-  const deduped = dedupeTracks([...globalMusics, ...normalizedLocal]);
+  const dedupedTracks = dedupeTracks([...normalizedLocal, ...globalMusics]).sort((a, b) => {
+    const aArtist = typeof a.artist === "string" ? a.artist : a.artist?.username || a.artist?.name || "";
+    const bArtist = typeof b.artist === "string" ? b.artist : b.artist?.username || b.artist?.name || "";
+    const aScore =
+      Math.max(scoreTextMatch(a.title, cleanQuery), scoreTextMatch(aArtist, cleanQuery) * 0.85) +
+      (a.isPlayable !== false ? 15 : 0);
+    const bScore =
+      Math.max(scoreTextMatch(b.title, cleanQuery), scoreTextMatch(bArtist, cleanQuery) * 0.85) +
+      (b.isPlayable !== false ? 15 : 0);
+    return bScore - aScore;
+  });
+
+  const formattedArtists = isFirstPage
+    ? dedupeByKey(
+        (artistSearchRes?.artists || []).map((art) => ({
+          ...art,
+          _id: String(art._id || art.id || `artist_${art.name}`),
+          id: String(art.id || art._id || `artist_${art.name}`),
+          artistId: String(art.id || art._id || `artist_${art.name}`),
+        })),
+        (art) => String(art.name || "").toLowerCase()
+      ).sort((a, b) => scoreTextMatch(b.name, cleanQuery) - scoreTextMatch(a.name, cleanQuery))
+    : [];
+
+  const formattedLocalAlbums = localAlbums
+    .filter((album) => album.musics?.length > 0)
+    .map((album) => ({
+      _id: String(album._id),
+      albumId: String(album._id),
+      title: album.title,
+      artist: album.artist || { username: "Artist" },
+      artistName: album.artist?.username || "Artist",
+      coverArt:
+        album.coverArt ||
+        "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500&auto=format&fit=crop&q=80",
+      year: "2026",
+      language: "LOCAL",
+    }));
+
+  const formattedAlbums = isFirstPage
+    ? dedupeByKey(
+        [
+          ...formattedLocalAlbums,
+          ...(albumSearchRes?.albums || []).map((alb) => ({
+            ...alb,
+            _id: String(alb._id || `album_${alb.albumid || alb.id}`),
+            albumId: String(alb._id || `album_${alb.albumid || alb.id}`),
+          })),
+        ],
+        (alb) => String(alb._id || "").toLowerCase()
+      ).sort((a, b) => scoreTextMatch(b.title, cleanQuery) - scoreTextMatch(a.title, cleanQuery))
+    : [];
+
+  const formattedPlaylists = isFirstPage
+    ? dedupeByKey(
+        matchedPlaylists.map((pl) => {
+          const coverImages = (pl.musics || [])
+            .map((m) => m?.coverArt)
+            .filter(Boolean)
+            .slice(0, 4);
+          return {
+            _id: String(pl._id),
+            slug: pl.slug || undefined,
+            name: pl.name,
+            description: pl.description || "",
+            coverArt: pl.coverArt || coverImages[0] || "",
+            coverImages,
+            trackCount: Array.isArray(pl.musics) ? pl.musics.length : 0,
+            isSystem: Boolean(pl.isSystem),
+            source: pl.source || "user",
+          };
+        }),
+        (pl) => String(pl._id)
+      ).sort((a, b) => scoreTextMatch(b.name, cleanQuery) - scoreTextMatch(a.name, cleanQuery))
+    : [];
 
   return {
     status: 200,
@@ -263,8 +414,11 @@ async function searchMusic({ cleanQuery, artistOnly = false, page = 1, limit = 3
       page,
       limit,
       hasMore: !upstreamFailed && globalMusics.length >= limit,
-      totalResults: deduped.length,
-      musics: deduped,
+      totalResults: dedupedTracks.length,
+      musics: dedupedTracks,
+      artists: formattedArtists,
+      albums: formattedAlbums,
+      playlists: formattedPlaylists,
     },
   };
 }

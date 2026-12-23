@@ -96,14 +96,7 @@ export function AppRouter() {
             <Route path="/radio" element={<RadioPage />} />
             <Route path="/playlists/:id" element={<PlaylistDetailPage />} />
 
-            <Route
-              path="/playlists"
-              element={
-                <ProtectedRoute>
-                  <PlaylistsPage />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/playlists" element={<PlaylistsPage />} />
             <Route
               path="/recent"
               element={

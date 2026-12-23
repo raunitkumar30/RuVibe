@@ -31,6 +31,7 @@ async function searchMusic(req, res) {
       artistOnly,
       page,
       limit,
+      userId: req.user?.id || null,
     });
     return res.status(status).json(body);
   } catch (error) {

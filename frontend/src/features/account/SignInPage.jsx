@@ -12,6 +12,7 @@ export function SignInPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = location.state?.from || "/";
+  const loginNotice = location.state?.message || "";
   const loginMutation = useLogin();
   const googleMutation = useGoogleLogin();
   const [serverError, setServerError] = useState("");
@@ -35,6 +36,7 @@ export function SignInPage() {
   return (
     <AuthLayout title="Welcome back" subtitle="Sign in to continue listening on RuVibe">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <AuthAlert variant="info" message={loginNotice} />
         <div>
           <label htmlFor="login-email" className="block text-sm font-medium text-[var(--text-primary)]">
             Email

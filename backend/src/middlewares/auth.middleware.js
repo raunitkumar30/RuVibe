@@ -51,4 +51,20 @@ async function authUser(req, res, next) {
   }
 }
 
-module.exports = { authArtist, authUser };
+async function optionalAuth(req, res, next) {
+  const token = extractToken(req);
+  if (!token) {
+    req.user = null;
+    return next();
+  }
+
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    req.user = decoded;
+  } catch {
+    req.user = null;
+  }
+  return next();
+}
+
+module.exports = { authArtist, authUser, optionalAuth };

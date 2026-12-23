@@ -95,6 +95,8 @@ describe("RuVibe Security & Auth Tests", () => {
     };
     vi.spyOn(musicModel, "find").mockReturnValue(chain);
     vi.spyOn(musicApiService, "searchGlobalTracks").mockResolvedValue([]);
+    vi.spyOn(musicApiService, "fetchTopArtists").mockResolvedValue({ artists: [] });
+    vi.spyOn(musicApiService, "fetchTopAlbums").mockResolvedValue({ albums: [] });
 
     const res = await request(app).get(
       `/api/music/search?q=${encodeURIComponent("*+?^${}()|[]\\")}`
