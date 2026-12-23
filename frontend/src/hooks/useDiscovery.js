@@ -13,11 +13,13 @@ function normalizePlaylist(playlist) {
   };
 }
 
-export function useCuratedPlaylists() {
+export function useCuratedPlaylists({ summary = false } = {}) {
   return useQuery({
-    queryKey: queryKeys.discovery.curated(),
+    queryKey: summary
+      ? [...queryKeys.discovery.curated(), "summary"]
+      : queryKeys.discovery.curated(),
     queryFn: async ({ signal }) => {
-      const lists = await discoveryApi.getCuratedPlaylists(signal);
+      const lists = await discoveryApi.getCuratedPlaylists({ summary }, { signal });
       return lists.map(normalizePlaylist).filter(Boolean);
     },
     staleTime: 5 * 60 * 1000,

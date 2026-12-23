@@ -113,8 +113,9 @@ async function removeMusicFromPlaylist(req, res) {
   }
 }
 
-async function getDiscoverPlaylists(_req, res) {
-  const playlists = await playlistService.getDiscoverPlaylists();
+async function getDiscoverPlaylists(req, res) {
+  const summary = req.query?.summary === "true" || req.query?.summary === "1";
+  const playlists = await playlistService.getDiscoverPlaylists({ summary });
   return res.status(200).json({ playlists });
 }
 

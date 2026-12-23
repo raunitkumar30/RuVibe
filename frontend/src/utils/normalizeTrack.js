@@ -19,7 +19,11 @@ export function normalizeTrack(raw) {
   const isPlayable =
     typeof raw.isPlayable === "boolean"
       ? raw.isPlayable
-      : Boolean(raw.uri && source !== MUSIC_SOURCES.LEGACY && playbackType !== PLAYBACK_TYPES.UNAVAILABLE);
+      : Boolean(
+          source !== MUSIC_SOURCES.LEGACY &&
+            playbackType !== PLAYBACK_TYPES.UNAVAILABLE &&
+            (raw.uri || (source === MUSIC_SOURCES.JIOSAAVN && raw.providerTrackId))
+        );
 
   const artistName =
     raw.artistName ||

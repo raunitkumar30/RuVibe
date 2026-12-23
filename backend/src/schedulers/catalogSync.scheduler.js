@@ -7,8 +7,8 @@ let schedulerTimer = null;
 async function runScheduledCheck() {
   try {
     const playlists = await playlistModel
-      .find({ isSystem: true })
-      .select("slug lastSyncedAt nextSyncAt");
+      .find({ isSystem: true, source: { $ne: "manual" } })
+      .select("slug source lastSyncedAt nextSyncAt");
     triggerStaleRefresh(playlists);
   } catch (err) {
     console.warn("Curated scheduler check error:", err.message);

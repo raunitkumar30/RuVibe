@@ -29,14 +29,20 @@ export function ArtistsPage() {
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-[var(--text-primary)]">Following</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {followedArtists.map((name) => (
-              <ArtistCard
-                key={name}
-                name={name}
-                subtitle="Following"
-                onClick={() => navigate(`/artists/${encodeURIComponent(name)}`)}
-              />
-            ))}
+            {followedArtists.map((name) => {
+              const matched = artists.find(
+                (a) => String(a.name || a.username).toLowerCase() === String(name).toLowerCase()
+              );
+              return (
+                <ArtistCard
+                  key={name}
+                  name={name}
+                  subtitle="Following"
+                  image={matched?.avatar || matched?.image || matched?.coverArt || matched?.thumbnail}
+                  onClick={() => navigate(`/artists/${encodeURIComponent(name)}`)}
+                />
+              );
+            })}
           </div>
         </section>
       ) : null}
@@ -62,7 +68,7 @@ export function ArtistsPage() {
               <ArtistCard
                 key={artist._id || artist.id || artist.name}
                 name={artist.name || artist.username}
-                image={artist.image || artist.coverArt}
+                image={artist.avatar || artist.image || artist.coverArt || artist.thumbnail}
                 onClick={() =>
                   navigate(
                     `/artists/${encodeURIComponent(

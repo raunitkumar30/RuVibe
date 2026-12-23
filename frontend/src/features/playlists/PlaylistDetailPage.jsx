@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Bookmark, BookmarkCheck, Edit3, ListMusic, Play, Share2, Trash2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, Edit3, ListMusic, Play, Share2, Shuffle, Trash2 } from "lucide-react";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
+import { CoverCollage } from "../../components/ui/CoverCollage";
 import { Modal } from "../../components/ui/Modal";
+import { usePlayerStore } from "../../stores/player.store";
 import { TrackRow } from "../../components/cards/TrackRow";
 import { TrackRowSkeleton } from "../../components/feedback/Skeleton";
 import { EmptyState } from "../../components/feedback/EmptyState";
@@ -72,9 +74,20 @@ export function PlaylistDetailPage() {
   }
 
   const tracks = playlist.musics || [];
+  const playableTracks = tracks.filter((t) => t.isPlayable !== false);
+  const coverImages = playlist.coverImages || tracks.map((t) => t.coverArt).filter(Boolean);
   const isOwner =
     Boolean(user && !playlist.isSystem) &&
     String(playlist.user?._id || playlist.user) === String(user._id);
+
+  const handleShufflePlay = () => {
+    if (playableTracks.length === 0) return;
+    if (!usePlayerStore.getState().isShuffle) {
+      usePlayerStore.getState().toggleShuffle();
+    }
+    const randomTrack = playableTracks[Math.floor(Math.random() * playableTracks.length)];
+    handlePlayTrack(randomTrack, playableTracks);
+  };
 
   const handleOpenEdit = () => {
     setEditName(playlist.name || "");
@@ -101,12 +114,14 @@ export function PlaylistDetailPage() {
     <div className="space-y-6">
       {/* Header card matching Excalidraw monochrome banner */}
       <div className="flex flex-col gap-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-6 sm:flex-row sm:items-end">
-        {playlist.coverArt || tracks[0]?.coverArt ? (
-          <img
-            src={playlist.coverArt || tracks[0]?.coverArt}
-            alt={playlist.name}
-            className="h-36 w-36 shrink-0 rounded-[8px] border border-[var(--border-subtle)] object-cover"
-          />
+        {playlist.coverArt || coverImages.length > 0 ? (
+          <div className="h-36 w-36 shrink-0 overflow-hidden rounded-[8px] border border-[var(--border-subtle)]">
+            <CoverCollage
+              coverArt={playlist.coverArt}
+              images={coverImages}
+              alt={playlist.name}
+            />
+          </div>
         ) : (
           <div className="flex h-36 w-36 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bg-placeholder)] text-white">
             <ListMusic className="h-12 w-12" />
@@ -127,11 +142,20 @@ export function PlaylistDetailPage() {
 
           <div className="flex flex-wrap items-center gap-2 pt-2">
             <Button
-              disabled={tracks.length === 0}
-              onClick={() => tracks[0] && handlePlayTrack(tracks[0], tracks)}
+              disabled={playableTracks.length === 0}
+              onClick={() => playableTracks[0] && handlePlayTrack(playableTracks[0], playableTracks)}
             >
               <Play className="h-4 w-4 fill-current" />
               Play all
+            </Button>
+
+            <Button
+              variant="secondary"
+              disabled={playableTracks.length === 0}
+              onClick={handleShufflePlay}
+            >
+              <Shuffle className="h-4 w-4" />
+              Shuffle
             </Button>
 
             {user && playlist.isSystem ? (

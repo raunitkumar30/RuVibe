@@ -16,11 +16,15 @@ const musicSchema = new mongoose.Schema(
     },
     source: {
       type: String,
-      enum: ["upload", "jiosaavn", "itunes", "legacy"],
+      enum: ["upload", "jiosaavn", "itunes", "manual", "legacy"],
       default: "legacy",
     },
     providerTrackId: {
       type: String,
+    },
+    manualKey: {
+      type: String,
+      trim: true,
     },
     metadataSource: {
       type: String,
@@ -147,6 +151,15 @@ musicSchema.index(
     partialFilterExpression: {
       source: "jiosaavn",
       providerTrackId: { $type: "string" },
+    },
+  }
+);
+musicSchema.index(
+  { manualKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      manualKey: { $type: "string" },
     },
   }
 );

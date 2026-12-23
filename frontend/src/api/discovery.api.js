@@ -1,8 +1,14 @@
 import { apiClient } from "./client";
 
 export const discoveryApi = {
-  async getCuratedPlaylists(signal) {
-    const { data } = await apiClient.get("/playlists/discover", { signal });
+  async getCuratedPlaylists(signalOrOpts, maybeOpts) {
+    const isSignal = signalOrOpts && typeof signalOrOpts.aborted === "boolean";
+    const signal = isSignal ? signalOrOpts : maybeOpts?.signal;
+    const summary = isSignal ? Boolean(maybeOpts?.summary) : Boolean(signalOrOpts?.summary);
+    const { data } = await apiClient.get("/playlists/discover", {
+      params: summary ? { summary: "true" } : undefined,
+      signal,
+    });
     return data.playlists || [];
   },
 

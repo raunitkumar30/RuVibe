@@ -12,6 +12,8 @@ import {
 import { ErrorState } from "../../components/feedback/ErrorState";
 import { EmptyState } from "../../components/feedback/EmptyState";
 import { TrackContextMenuModal } from "../../components/shared/TrackContextMenuModal";
+import { discoveryApi } from "../../api/discovery.api";
+import { normalizeTrack } from "../../utils/normalizeTrack";
 import { useCuratedPlaylists, usePersonalizedMixes } from "../../hooks/useDiscovery";
 import { useAlbums, useCharts, useTopArtists } from "../../hooks/useCatalog";
 import { useLikedSongs, useToggleLike } from "../../hooks/useLibraryActions";
@@ -32,7 +34,21 @@ export function ExplorePage() {
     isLoading: curatedLoading,
     isError: curatedError,
     refetch: refetchCurated,
-  } = useCuratedPlaylists();
+  } = useCuratedPlaylists({ summary: true });
+
+  const handlePlayCuratedPlaylist = async (playlist) => {
+    let tracks = playlist.musics || [];
+    if (tracks.length === 0 && (playlist.slug || playlist._id)) {
+      const full = await discoveryApi.getCuratedPlaylistBySlug(playlist.slug || playlist._id);
+      tracks = Array.isArray(full?.musics)
+        ? full.musics.map(normalizeTrack).filter(Boolean)
+        : [];
+    }
+    const playable = tracks.filter((t) => t.isPlayable !== false);
+    if (playable.length > 0) {
+      handlePlayTrack(playable[0], playable);
+    }
+  };
 
   const { data: mixes = [] } = usePersonalizedMixes(Boolean(user));
   const languageFilter =
@@ -129,20 +145,23 @@ export function ExplorePage() {
           />
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {filteredPlaylists.slice(0, 10).map((playlist) => (
-              <MediaCard
-                key={playlist._id || playlist.slug}
-                title={playlist.name}
-                subtitle="Curated playlist"
-                coverArt={playlist.coverArt || playlist.musics?.[0]?.coverArt}
-                onClick={() => navigate(`/playlists/${playlist.slug || playlist._id}`)}
-                onPlay={
-                  playlist.musics?.length > 0
-                    ? () => handlePlayTrack(playlist.musics[0], playlist.musics)
-                    : undefined
-                }
-              />
-            ))}
+            {filteredPlaylists.map((playlist) => {
+              const count = playlist.trackCount ?? playlist.musics?.length ?? 0;
+              const canPlay =
+                playlist.musics?.some((t) => t.isPlayable !== false) ||
+                (playlist.musics?.length === 0 && count > 0);
+              return (
+                <MediaCard
+                  key={playlist._id || playlist.slug}
+                  title={playlist.name}
+                  subtitle={count > 0 ? `Curated playlist · ${count} tracks` : "Curated playlist"}
+                  coverArt={playlist.coverArt || playlist.musics?.[0]?.coverArt}
+                  coverImages={playlist.coverImages}
+                  onClick={() => navigate(`/playlists/${playlist.slug || playlist._id}`)}
+                  onPlay={canPlay ? () => handlePlayCuratedPlaylist(playlist) : undefined}
+                />
+              );
+            })}
           </div>
         )}
       </section>
@@ -297,13 +316,13 @@ export function ExplorePage() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {artists.slice(0, 5).map((artist) => (
               <ArtistCard
-                key={artist._id || artist.name}
+                key={artist._id || artist.id || artist.name}
                 name={artist.name || artist.username}
-                image={artist.image || artist.coverArt}
+                image={artist.avatar || artist.image || artist.coverArt || artist.thumbnail}
                 onClick={() =>
                   navigate(
                     `/artists/${encodeURIComponent(
-                      artist._id || artist.name || artist.username
+                      artist._id || artist.id || artist.name || artist.username
                     )}`
                   )
                 }

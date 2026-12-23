@@ -125,7 +125,8 @@ export function PlaylistsPage() {
                 key={pl._id}
                 title={pl.name}
                 subtitle={`${pl.musics?.length || 0} tracks`}
-                coverArt={pl.coverArt || pl.musics?.[0]?.coverArt}
+                coverArt={pl.coverArt}
+                coverImages={pl.coverImages || pl.musics?.map((m) => m.coverArt).filter(Boolean)}
                 onClick={() => navigate(`/playlists/${pl._id}`)}
                 onPlay={
                   pl.musics?.length > 0
@@ -148,7 +149,8 @@ export function PlaylistsPage() {
                 key={pl._id || pl.slug}
                 title={pl.name}
                 subtitle="Saved playlist"
-                coverArt={pl.coverArt || pl.musics?.[0]?.coverArt}
+                coverArt={pl.coverArt}
+                coverImages={pl.coverImages || pl.musics?.map((m) => m.coverArt).filter(Boolean)}
                 onClick={() => navigate(`/playlists/${pl.slug || pl._id}`)}
               />
             ))}

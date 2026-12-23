@@ -2,7 +2,10 @@ const { trackIdentity } = require("../utils/trackIdentity");
 const playlistModel = require("../models/playlist.model");
 const musicModel = require("../models/music.model");
 const { isObjectId } = require("../utils/sanitization");
-const { normalizeDiscoverPlaylist } = require("../utils/trackNormalizer");
+const {
+  normalizeDiscoverPlaylist,
+  normalizeDiscoverPlaylistSummary,
+} = require("../utils/trackNormalizer");
 const { triggerStaleRefresh } = require("./catalogSync.service");
 
 async function createPlaylist({ userId, name, description }) {
@@ -180,12 +183,20 @@ async function removeMusicFromPlaylist({ id, musicId, userId }) {
   };
 }
 
-async function getDiscoverPlaylists() {
+async function getDiscoverPlaylists({ summary = false } = {}) {
   const playlists = await playlistModel
     .find({ isSystem: true })
     .populate("musics");
-  triggerStaleRefresh(playlists);
-  return playlists.map(normalizeDiscoverPlaylist);
+  const autoPlaylists = playlists.filter((p) => p.source !== "manual");
+  triggerStaleRefresh(autoPlaylists);
+
+  const sorted = [
+    ...playlists.filter((p) => p.source === "manual"),
+    ...autoPlaylists,
+  ];
+  return sorted.map(
+    summary ? normalizeDiscoverPlaylistSummary : normalizeDiscoverPlaylist
+  );
 }
 
 async function getDiscoverPlaylistBySlug(slugOrId) {
@@ -197,7 +208,9 @@ async function getDiscoverPlaylistBySlug(slugOrId) {
   if (!playlist) {
     return { status: 404, body: { message: "Curated playlist not found" } };
   }
-  triggerStaleRefresh([playlist], { completeCatalog: false });
+  if (playlist.source !== "manual") {
+    triggerStaleRefresh([playlist], { completeCatalog: false });
+  }
   return {
     status: 200,
     body: {

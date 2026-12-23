@@ -125,10 +125,11 @@ async function syncAllCuratedPlaylists() {
 }
 
 function triggerStaleRefresh(playlists, { completeCatalog = true } = {}) {
+  const autoPlaylists = (playlists || []).filter((p) => p.source !== "manual");
   const now = Date.now();
   const isStale =
-    (completeCatalog && CURATED_DEFS.some(({ slug }) => !playlists.some((p) => p.slug === slug))) ||
-    playlists.some((p) => {
+    (completeCatalog && CURATED_DEFS.some(({ slug }) => !autoPlaylists.some((p) => p.slug === slug))) ||
+    autoPlaylists.some((p) => {
       if (p.nextSyncAt) return now >= new Date(p.nextSyncAt).getTime();
       return !p.lastSyncedAt || now - new Date(p.lastSyncedAt).getTime() >= SYNC_INTERVAL_MS;
     });

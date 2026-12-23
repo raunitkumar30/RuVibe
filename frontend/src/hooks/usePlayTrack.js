@@ -12,6 +12,9 @@ export function usePlayTrack() {
   const handlePlayTrack = (track, queueList = null) => {
     if (!track || track.isPlayable === false) return;
     if (currentTrack && String(currentTrack._id) === String(track._id)) {
+      if (status === PLAYBACK_STATUS.LOADING) {
+        return;
+      }
       if (status === PLAYBACK_STATUS.PLAYING || status === PLAYBACK_STATUS.PAUSED) {
         togglePlayPause();
         return;

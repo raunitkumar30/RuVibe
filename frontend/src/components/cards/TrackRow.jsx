@@ -47,25 +47,27 @@ export function TrackRow({
         )}
       </div>
 
-      <img
-        src={track?.coverArt || FALLBACK_ART}
-        alt={track?.title || "Track cover"}
-        loading="lazy"
-        className="h-11 w-11 shrink-0 rounded-[4px] object-cover"
-      />
-
       <button
         type="button"
         onClick={() => isPlayable && onPlay?.(track)}
         disabled={!isPlayable}
-        className="min-w-0 flex-1 text-left focus:outline-none disabled:cursor-not-allowed"
+        className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none disabled:cursor-not-allowed"
       >
-        <div className="flex items-center gap-2">
-          <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{track?.title}</p>
-          {!isPlayable ? <Badge variant="unavailable">Unavailable</Badge> : null}
-          {isPlayable && isPreview ? <Badge variant="warning">Preview</Badge> : null}
+        <img
+          src={track?.coverArt || FALLBACK_ART}
+          alt={track?.title || "Track cover"}
+          loading="lazy"
+          className="h-11 w-11 shrink-0 rounded-[4px] object-cover"
+        />
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{track?.title}</p>
+            {!isPlayable ? <Badge variant="unavailable">Unavailable</Badge> : null}
+            {isPlayable && isPreview ? <Badge variant="warning">Preview</Badge> : null}
+          </div>
+          <p className="truncate text-xs text-[var(--text-muted)]">{track?.artist}</p>
         </div>
-        <p className="truncate text-xs text-[var(--text-muted)]">{track?.artist}</p>
       </button>
 
       <div className="flex items-center gap-2">

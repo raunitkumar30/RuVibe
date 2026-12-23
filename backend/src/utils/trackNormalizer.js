@@ -51,7 +51,9 @@ function normalizePlaylistTrack(track) {
     ? "full"
     : obj.playbackType || (obj.uri ? "full" : "unavailable");
   const isPlayable = Boolean(
-    obj.uri && source !== "legacy" && playbackType !== "unavailable"
+    source !== "legacy" &&
+      playbackType !== "unavailable" &&
+      (obj.uri || (source === "jiosaavn" && obj.providerTrackId))
   );
   const artistName =
     obj.artistName ||
@@ -97,21 +99,62 @@ function normalizePlaylistTrack(track) {
 
 function normalizeDiscoverPlaylist(playlist) {
   const obj = typeof playlist?.toObject === "function" ? playlist.toObject() : { ...playlist };
+  const isManual = obj.source === "manual";
   const normalizedMusics = Array.isArray(obj.musics)
     ? obj.musics
         .map(normalizePlaylistTrack)
-        .filter(
-          (t) =>
-            t &&
+        .filter((t) => {
+          if (!t) return false;
+          if (isManual) return true;
+          return (
             t.source !== "legacy" &&
             t.playbackType !== "unavailable" &&
             t.playbackType !== "preview" &&
             t.isPlayable
-        )
+          );
+        })
     : [];
+  const coverImages = [
+    ...new Set(
+      normalizedMusics
+        .map((t) => t.coverArt)
+        .filter(
+          (url) =>
+            typeof url === "string" &&
+            url.trim() !== "" &&
+            url !== DEFAULT_COVER_FALLBACK
+        )
+    ),
+  ].slice(0, 4);
+
+  const explicitCover =
+    obj.coverArt && obj.coverArt !== DEFAULT_COVER_FALLBACK ? obj.coverArt : "";
+
   return {
     ...obj,
+    coverArt: explicitCover,
+    trackCount: normalizedMusics.length,
+    coverImages,
     musics: normalizedMusics,
+  };
+}
+
+function normalizeDiscoverPlaylistSummary(playlist) {
+  const normalized = normalizeDiscoverPlaylist(playlist);
+  const coverArt =
+    normalized.coverArt ||
+    (normalized.coverImages?.length >= 4 ? "" : normalized.coverImages?.[0] || "");
+  return {
+    _id: normalized._id,
+    name: normalized.name,
+    slug: normalized.slug,
+    description: normalized.description,
+    coverArt,
+    coverImages: normalized.coverImages || [],
+    trackCount: normalized.trackCount,
+    isSystem: normalized.isSystem,
+    source: normalized.source,
+    musics: [],
   };
 }
 
@@ -123,4 +166,5 @@ module.exports = {
   normalizeTrackKey,
   normalizePlaylistTrack,
   normalizeDiscoverPlaylist,
+  normalizeDiscoverPlaylistSummary,
 };

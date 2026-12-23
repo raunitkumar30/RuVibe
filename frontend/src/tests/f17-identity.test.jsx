@@ -1,10 +1,13 @@
 import { expect, it, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { authApi } from "../api/auth.api";
 import { apiClient } from "../api/client";
 import { useMe } from "../hooks/useAuth";
 import { resolvePlayableTrack } from "../features/player/playbackResolver";
+import { usePlayerStore } from "../stores/player.store";
+import { PLAYBACK_STATUS } from "../constants/playbackStatus";
+import { TrackRow } from "../components/cards/TrackRow";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -34,4 +37,29 @@ it("preserves the full album row key across the frontend API boundary", async ()
   const result = await resolvePlayableTrack({_id:id});
   expect(get.mock.calls[0][0]).toBe("/music/playback/" + id);
   expect(result.track.providerTrackId).toBe("A_b-");
+});
+
+it("togglePlayPause resolves and loads persisted track when status is idle or resolvedUri is empty", () => {
+  usePlayerStore.setState({
+    currentTrack: { _id: "t1", title: "Persisted Song", artist: "Artist", isPlayable: true },
+    resolvedUri: "",
+    status: PLAYBACK_STATUS.IDLE,
+    activeRequestId: 2,
+  });
+
+  usePlayerStore.getState().togglePlayPause();
+
+  const next = usePlayerStore.getState();
+  expect(next.status).toBe(PLAYBACK_STATUS.LOADING);
+  expect(next.activeRequestId).toBe(3);
+});
+
+it("clicking the cover image inside TrackRow triggers onPlay", () => {
+  const onPlay = vi.fn();
+  const track = { _id: "t2", title: "Cover Song", artist: "Artist", duration: 180, isPlayable: true };
+  render(<TrackRow track={track} index={1} onPlay={onPlay} />);
+
+  fireEvent.click(screen.getByAltText("Cover Song"));
+  expect(onPlay).toHaveBeenCalledTimes(1);
+  expect(onPlay).toHaveBeenCalledWith(track);
 });

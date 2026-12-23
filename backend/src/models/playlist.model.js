@@ -25,8 +25,12 @@ const playlistSchema = new mongoose.Schema(
     },
     source: {
       type: String,
-      enum: ["user", "ruvibe", "listenbrainz", "musicbrainz", "lastfm", "ai"],
+      enum: ["user", "ruvibe", "manual", "listenbrainz", "musicbrainz", "lastfm", "ai"],
       default: "user",
+    },
+    sourceUrl: {
+      type: String,
+      default: "",
     },
     lastSyncedAt: {
       type: Date,

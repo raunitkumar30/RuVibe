@@ -77,11 +77,23 @@ export const usePlayerStore = create(
       setStatus: (status, errorMessage = "") => set({ status, errorMessage }),
 
       togglePlayPause: () => {
-        const { status, currentTrack } = get();
+        const { status, currentTrack, resolvedUri, activeRequestId } = get();
         if (!currentTrack) return;
         if (status === PLAYBACK_STATUS.PLAYING) {
           set({ status: PLAYBACK_STATUS.PAUSED });
-        } else if (status === PLAYBACK_STATUS.PAUSED || status === PLAYBACK_STATUS.ERROR) {
+        } else if (
+          status === PLAYBACK_STATUS.IDLE ||
+          status === PLAYBACK_STATUS.ERROR ||
+          !resolvedUri
+        ) {
+          set({
+            status: PLAYBACK_STATUS.LOADING,
+            resolvedUri: "",
+            errorMessage: "",
+            consecutiveErrors: 0,
+            activeRequestId: activeRequestId + 1,
+          });
+        } else if (status === PLAYBACK_STATUS.PAUSED) {
           set({ status: PLAYBACK_STATUS.PLAYING, errorMessage: "" });
         }
       },

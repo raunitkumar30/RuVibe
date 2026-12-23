@@ -71,7 +71,14 @@ export function ArtistDetailPage() {
     <div className="space-y-8">
       <div className="flex flex-col gap-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-6 sm:flex-row sm:items-center">
         <img
-          src={matchedArtist?.image || matchedArtist?.coverArt || FALLBACK_AVATAR}
+          src={
+            matchedArtist?.avatar ||
+            matchedArtist?.image ||
+            matchedArtist?.coverArt ||
+            matchedArtist?.thumbnail ||
+            tracks[0]?.coverArt ||
+            FALLBACK_AVATAR
+          }
           alt={artistName}
           className="h-32 w-32 shrink-0 rounded-full border border-[var(--border-subtle)] object-cover"
         />
